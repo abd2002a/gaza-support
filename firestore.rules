@@ -88,9 +88,6 @@ service cloud.firestore {
 
     // --- Stage 2: Recipient Profiles & Admin Approval ---
     match /profiles/{recipientUid} {
-      // Email verification + non-suspended status required to read any profile.
-      // Single-doc get also verifies the profile owner is not suspended.
-      // List queries require either admin, querying own uid, or querying approved profiles only.
       allow get: if isActiveVerifiedUser() && (
         request.auth.uid == recipientUid
         || isAdmin()
@@ -104,18 +101,18 @@ service cloud.firestore {
       );
 
       // Only verified, non-suspended recipients can create their own profile.
-      // Must start as 'pending' with no admin review metadata.
+      // Must start as 'pending' and stamp updatedAt == request.time.
       allow create: if isRecipient()
         && request.auth.uid == recipientUid
         && request.resource.data.keys().hasOnly([
           'uid', 'displayAlias', 'area', 'familySize', 'needCategory',
           'story', 'status', 'adminNote', 'reviewedBy', 'reviewedAt',
-          'createdAt', 'updatedAt'
+          'reviewedVersion', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.keys().hasAll([
           'uid', 'displayAlias', 'area', 'familySize', 'needCategory',
           'story', 'status', 'adminNote', 'reviewedBy', 'reviewedAt',
-          'createdAt', 'updatedAt'
+          'reviewedVersion', 'createdAt', 'updatedAt'
         ])
         && request.resource.data.uid == recipientUid
         && validProfileContent(request.resource.data)
@@ -123,40 +120,44 @@ service cloud.firestore {
         && request.resource.data.adminNote == ''
         && request.resource.data.reviewedBy == null
         && request.resource.data.reviewedAt == null
+        && request.resource.data.reviewedVersion == null
         && request.resource.data.createdAt is timestamp
-        && request.resource.data.updatedAt is timestamp;
+        && request.resource.data.updatedAt == request.time;
 
       // Two update paths:
-      // 1. Recipient edits own profile -> status is forced back to 'pending' (cannot self-approve).
-      // 2. Admin reviews another user's profile -> can only update review fields (cannot approve own profile).
+      // 1. Recipient edits own profile -> status resets to 'pending' and updatedAt == request.time.
+      // 2. Admin reviews another user's profile -> reviewedVersion must equal resource.data.updatedAt
+      //    so an admin cannot approve/reject stale content edited after they loaded it.
       allow update: if (
         isRecipient()
         && request.auth.uid == recipientUid
         && resource.data.status != 'suspended'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayAlias', 'area', 'familySize', 'needCategory', 'story',
-          'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'
+          'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'reviewedVersion', 'updatedAt'
         ])
         && validProfileContent(request.resource.data)
         && request.resource.data.status == 'pending'
         && request.resource.data.adminNote == ''
         && request.resource.data.reviewedBy == null
         && request.resource.data.reviewedAt == null
-        && request.resource.data.updatedAt is timestamp
+        && request.resource.data.reviewedVersion == null
+        && request.resource.data.updatedAt == request.time
       ) || (
         isAdmin()
         && request.auth.uid != recipientUid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'status', 'adminNote', 'reviewedBy', 'reviewedAt'
+          'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'reviewedVersion'
         ])
         && request.resource.data.status in ['approved', 'rejected', 'pending']
         && request.resource.data.adminNote is string
         && request.resource.data.adminNote.size() <= 300
         && request.resource.data.reviewedBy == request.auth.uid
         && request.resource.data.reviewedAt is timestamp
+        && request.resource.data.reviewedVersion is timestamp
+        && request.resource.data.reviewedVersion == resource.data.updatedAt
       );
 
-      // Users can delete their own profile (only if verified & not suspended). Admins can also delete.
       allow delete: if isActiveVerifiedUser()
         && (request.auth.uid == recipientUid || isAdmin());
     }

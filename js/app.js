@@ -304,7 +304,7 @@ function renderAdminProfilesList() {
     approveBtn.textContent = dict.approveBtn;
     approveBtn.disabled = prof.status === "approved";
     approveBtn.addEventListener("click", () =>
-      reviewProfile(prof.uid, "approved", noteInput.value, approveBtn, rejectBtn)
+      reviewProfile(prof.uid, "approved", noteInput.value, prof.updatedAt, approveBtn, rejectBtn)
     );
 
     const rejectBtn = document.createElement("button");
@@ -313,7 +313,7 @@ function renderAdminProfilesList() {
     rejectBtn.textContent = prof.status === "rejected" ? dict.setPendingBtn : dict.rejectBtn;
     const nextRejectStatus = prof.status === "rejected" ? "pending" : "rejected";
     rejectBtn.addEventListener("click", () =>
-      reviewProfile(prof.uid, nextRejectStatus, noteInput.value, approveBtn, rejectBtn)
+      reviewProfile(prof.uid, nextRejectStatus, noteInput.value, prof.updatedAt, approveBtn, rejectBtn)
     );
 
     btnRow.append(approveBtn, rejectBtn);
@@ -343,11 +343,16 @@ async function loadAdminProfiles() {
   renderAdminProfilesList();
 }
 
-async function reviewProfile(targetUid, newStatus, rawNote, btnA, btnB) {
+async function reviewProfile(targetUid, newStatus, rawNote, expectedUpdatedAt, btnA, btnB) {
   clearFeedback();
   const adminNote = rawNote.trim();
   if (adminNote.length > 300) {
     return showFeedback(t().errors.adminNoteTooLong, "error");
+  }
+  if (!expectedUpdatedAt) {
+    showFeedback(t().errors.profileChangedConflict, "error");
+    await loadAdminProfiles();
+    return;
   }
 
   btnA.disabled = true;
@@ -357,11 +362,17 @@ async function reviewProfile(targetUid, newStatus, rawNote, btnA, btnB) {
       status: newStatus,
       adminNote,
       reviewedBy: currentAuthUser.uid,
-      reviewedAt: serverTimestamp()
+      reviewedAt: serverTimestamp(),
+      reviewedVersion: expectedUpdatedAt
     });
     showFeedback(t().success.adminUpdated, "success");
     await loadAdminProfiles();
   } catch (err) {
+    if (err.code === "permission-denied") {
+      showFeedback(t().errors.profileChangedConflict, "error");
+      await loadAdminProfiles();
+      return;
+    }
     showFeedback(t().errors.generic + err.message, "error");
     btnA.disabled = false;
     btnB.disabled = false;
@@ -657,6 +668,7 @@ $("recipient-profile-form").addEventListener("submit", async (e) => {
         adminNote: "",
         reviewedBy: null,
         reviewedAt: null,
+        reviewedVersion: null,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
       });
@@ -671,6 +683,7 @@ $("recipient-profile-form").addEventListener("submit", async (e) => {
         adminNote: "",
         reviewedBy: null,
         reviewedAt: null,
+        reviewedVersion: null,
         updatedAt: serverTimestamp()
       });
     }

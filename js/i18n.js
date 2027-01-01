@@ -148,6 +148,7 @@ export const translations = {
       invalidFamilySize: "عدد أفراد الأسرة يجب أن يكون رقماً صحيحاً بين 1 و 30.",
       invalidStory: "الوصف يجب أن يكون بين 20 و 1200 حرف.",
       adminNoteTooLong: "ملاحظة المشرف يجب ألا تتجاوز 300 حرف.",
+      profileChangedConflict: "تم تعديل هذا الملف من قِبل المستفيد بعد تحميل الصفحة. تم تحديث القائمة — راجع النسخة الجديدة قبل الاعتماد.",
       generic: "حدث خطأ: "
     },
     success: {
@@ -303,6 +304,7 @@ export const translations = {
       invalidFamilySize: "Household size must be a whole number between 1 and 30.",
       invalidStory: "Description must be between 20 and 1200 characters.",
       adminNoteTooLong: "Admin note cannot exceed 300 characters.",
+      profileChangedConflict: "This profile was edited after you loaded it. Refreshing the queue so you can review the latest version.",
       generic: "Error: "
     },
     success: {
