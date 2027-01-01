@@ -185,7 +185,7 @@
               </div>
               <span id="user-role-badge" class="status-badge"></span>
             </div>
-            <p id="role-summary-text" class="body-text"></p>
+            <p id="role-summary-text" class="body-text mb-0"></p>
           </div>
 
           <!-- Stage 2: Recipient Profile Workspace -->
@@ -283,15 +283,95 @@
             </div>
           </div>
 
-          <!-- Stage 2: Donor Placeholder (Browsing starts in Stage 3) -->
-          <div id="donor-workspace" class="card hidden">
-            <h3 id="donor-stage2-title" class="section-subtitle"></h3>
-            <p id="donor-stage2-desc" class="muted-text"></p>
+          <!-- Stage 3: Donor Browse Approved Profiles Workspace -->
+          <div id="donor-workspace" class="stack-gap hidden">
+            <div class="card">
+              <div class="card-header-row">
+                <h3 id="browse-title" class="section-subtitle"></h3>
+                <button id="btn-browse-refresh" type="button" class="btn-mini"></button>
+              </div>
+
+              <div class="filter-grid">
+                <div class="field">
+                  <label for="filter-area" id="lbl-filter-area"></label>
+                  <select id="filter-area">
+                    <option value="all"></option>
+                    <option value="gaza_city"></option>
+                    <option value="north_gaza"></option>
+                    <option value="deir_al_balah"></option>
+                    <option value="khan_younis"></option>
+                    <option value="rafah"></option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="filter-need" id="lbl-filter-need"></label>
+                  <select id="filter-need">
+                    <option value="all"></option>
+                    <option value="food"></option>
+                    <option value="medical"></option>
+                    <option value="shelter"></option>
+                    <option value="children"></option>
+                    <option value="general"></option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field mt-sm">
+                <input id="filter-search" type="search" />
+              </div>
+
+              <div id="approved-profiles-list" class="stack-gap mt-md"></div>
+            </div>
           </div>
 
           <div class="card">
             <h3 id="roadmap-title" class="section-subtitle"></h3>
             <ul class="stage-list" id="stage-status-list"></ul>
+          </div>
+        </div>
+
+        <!-- Tab: Chats (Donor & Recipient only; hidden for Admin) -->
+        <div id="panel-chats" class="tab-panel hidden">
+          <!-- Chat Inbox List -->
+          <div id="chat-inbox-view" class="card">
+            <h2 id="chats-title" class="section-title"></h2>
+            <p id="chats-subtitle" class="muted-text mb-sm"></p>
+            <div id="chat-list" class="stack-gap"></div>
+          </div>
+
+          <!-- Active Chat Room -->
+          <div id="chat-room-view" class="card chat-room-card hidden">
+            <div class="chat-room-header">
+              <button id="btn-chat-back" type="button" class="btn-mini"></button>
+              <div class="chat-peer-meta">
+                <strong id="chat-peer-name"></strong>
+                <small id="chat-peer-role" class="muted-text"></small>
+              </div>
+              <button id="btn-chat-block-toggle" type="button" class="btn-mini btn-mini-danger"></button>
+            </div>
+
+            <div class="note-box mb-sm">
+              <p id="chat-safety-note" class="body-text mb-0"></p>
+            </div>
+
+            <div id="chat-block-confirm-box" class="confirm-box mb-sm hidden">
+              <p id="chat-block-confirm-text" class="body-text"></p>
+              <div class="btn-row-2">
+                <button id="btn-chat-block-confirm" type="button" class="btn btn-danger btn-full"></button>
+                <button id="btn-chat-block-cancel" type="button" class="btn btn-ghost btn-full"></button>
+              </div>
+            </div>
+
+            <div id="chat-messages-box" class="chat-messages-box" aria-live="polite"></div>
+
+            <div id="chat-blocked-banner" class="note-box hidden">
+              <p id="chat-blocked-text" class="body-text mb-0"></p>
+            </div>
+
+            <form id="chat-send-form" class="chat-composer" novalidate>
+              <textarea id="chat-message-input" rows="2" maxlength="1000" required></textarea>
+              <button id="btn-chat-send" type="submit" class="btn btn-primary"></button>
+            </form>
           </div>
         </div>
 
@@ -325,6 +405,13 @@
             <hr class="divider" />
             <button id="btn-logout" type="button" class="btn btn-danger-outline btn-full"></button>
           </div>
+
+          <!-- Blocked Users Management (Donor & Recipient) -->
+          <div id="blocked-users-card" class="card hidden">
+            <h3 id="blocked-list-title" class="section-subtitle"></h3>
+            <p id="blocked-list-desc" class="muted-text mb-sm"></p>
+            <div id="blocked-users-list" class="stack-gap"></div>
+          </div>
         </div>
       </section>
     </main>
@@ -332,6 +419,7 @@
     <!-- Bottom Navigation (Visible when verified & active) -->
     <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Primary navigation">
       <button id="nav-home" type="button" class="nav-item active" data-panel="panel-home"></button>
+      <button id="nav-chats" type="button" class="nav-item hidden" data-panel="panel-chats"></button>
       <button id="nav-account" type="button" class="nav-item" data-panel="panel-account"></button>
     </nav>
   </div>

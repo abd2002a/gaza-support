@@ -51,13 +51,12 @@ export const translations = {
     },
     roleSummaries: {
       donor:
-        "حسابك مفعّل كداعم. سيتم تفعيل تصفح الملفات المعتمدة والمحادثات في المرحلة 3.",
+        "تصفح الملفات المعتمدة من المشرفين وابدأ محادثة مباشرة مع المستفيدين.",
       recipient:
         "أنشئ ملفك أدناه. يبقى الملف مخفياً عن الداعمين حتى يراجعه المشرف ويوافق عليه.",
       admin:
         "راجع ملفات المستفيدين أدناه للموافقة عليها أو رفضها مع توضيح السبب."
     },
-    // Stage 2: Areas & Needs
     areas: {
       gaza_city: "مدينة غزة",
       north_gaza: "شمال غزة",
@@ -72,19 +71,18 @@ export const translations = {
       children: "احتياجات أطفال",
       general: "دعم أساسي عام"
     },
-    // Stage 2: Recipient Profile
     recipientStatusHeading: "حالة ملفك",
     profileStatuses: {
       none: "لا يوجد ملف بعد",
       pending: "قيد مراجعة المشرف",
-      approved: "معتمد (جاهز للظهور)",
+      approved: "معتمد (منشور للداعمين)",
       rejected: "مرفوض — يحتاج تعديلاً",
       suspended: "موقوف"
     },
     profileStatusDescs: {
       none: "لم تقم بإنشاء ملف بعد. املأ النموذج أدناه وأرسله للمراجعة.",
       pending: "ملفك مخفي حالياً عن الداعمين بانتظار موافقة المشرف.",
-      approved: "تمت الموافقة على ملفك. ملاحظة: أي تعديل على الملف سيعيده إلى حالة المراجعة.",
+      approved: "ملفك معتمد ويظهر للداعمين. ملاحظة: أي تعديل يعيده إلى حالة المراجعة.",
       rejected: "يرجى مراجعة ملاحظة المشرف وتعديل بياناتك ثم إعادة الإرسال.",
       suspended: "هذا الملف موقوف من قِبل الإدارة."
     },
@@ -105,7 +103,6 @@ export const translations = {
     deleteProfileConfirmText: "هل أنت متأكد من حذف ملفك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
     deleteProfileConfirmBtn: "نعم، احذف الملف",
     deleteProfileCancelBtn: "إلغاء",
-    // Stage 2: Admin Approvals
     adminApprovalsTitle: "مراجعة ملفات المستفيدين",
     refreshBtn: "تحديث",
     adminTabPending: "قيد المراجعة",
@@ -117,15 +114,38 @@ export const translations = {
     rejectBtn: "رفض / إخفاء",
     setPendingBtn: "إعادة للمراجعة",
     familyCountLabel: "أفراد الأسرة:",
-    // Stage 2: Donor placeholder
-    donorStage2Title: "تصفح الملفات والمحادثة",
-    donorStage2Desc:
-      "في المرحلة 3 القادمة ستتمكن من تصفح جميع الملفات المعتمدة من المشرفين وبدء المحادثة المباشرة.",
+    // Stage 3: Browsing, Chat & Block
+    browseTitle: "تصفح الملفات المعتمدة",
+    filterAreaLabel: "المنطقة",
+    filterNeedLabel: "الاحتياج",
+    filterAll: "الكل",
+    searchPlaceholder: "ابحث بالاسم أو الوصف...",
+    browseEmpty: "لا توجد ملفات معتمدة مطابقة للبحث حالياً.",
+    startChatBtn: "مراسلة",
+    blockBtn: "حظر",
+    unblockBtn: "إلغاء الحظر",
+    chatsTitle: "المحادثات",
+    chatsSubtitle: "المحادثات خاصة بين الطرفين فقط ولا يمكن للمشرفين قراءتها.",
+    chatsEmpty: "لا توجد محادثات بعد.",
+    chatBackBtn: "رجوع",
+    chatSafetyNote:
+      "تذكير: لا ترسل أموالاً أو بيانات بنكية داخل التطبيق. هذا التطبيق لا يضمن وصول الأموال إلى المستفيد.",
+    chatMessagePlaceholder: "اكتب رسالتك هنا (حتى 1000 حرف)...",
+    chatSendBtn: "إرسال",
+    chatNoMessagesYet: "ابدأ المحادثة برسالة واضحة وآمنة.",
+    chatBlockConfirmText:
+      "هل تريد حظر هذا المستخدم؟ لن يتمكن أي منكما من إرسال رسائل في هذه المحادثة وسيُخفى ملفه.",
+    chatBlockConfirmBtn: "نعم، حظر",
+    chatBlockedBanner: "هذا المستخدم محظور حالياً. قم بإلغاء الحظر لاستئناف المراسلة.",
+    blockedBadge: "محظور",
+    blockedListTitle: "المستخدمون المحظورون",
+    blockedListDesc: "لن تتلقى رسائل من المستخدمين المحظورين ولن تظهر ملفاتهم لك.",
+    blockedEmpty: "قائمة الحظر فارغة.",
     roadmapTitle: "حالة البناء المرحلي",
     roadmapItems: [
       "المرحلة 1 (مكتملة): التسجيل، الأدوار، تأكيد البريد، العربية/الإنجليزية.",
-      "المرحلة 2 (نشطة): إنشاء/حذف ملف المستفيد واعتماده من المشرف.",
-      "المرحلة 3 (قادمة): تصفح الملفات المعتمدة، المحادثة الفورية، والحظر.",
+      "المرحلة 2 (مكتملة): إنشاء/حذف ملف المستفيد واعتماده من المشرف.",
+      "المرحلة 3 (نشطة): تصفح الملفات المعتمدة، المحادثة الفورية، والحظر.",
       "المرحلة 4 (قادمة): البلاغات مع إرفاق رسائل، وتعليق الحسابات."
     ],
     accountTitle: "بيانات الحساب",
@@ -136,6 +156,7 @@ export const translations = {
     editNameLabel: "تحديث الاسم المختصر",
     saveNameBtn: "حفظ الاسم",
     navHome: "الرئيسية",
+    navChats: "المحادثات",
     navAccount: "الحساب",
     errors: {
       invalidEmail: "يرجى إدخال بريد إلكتروني صحيح.",
@@ -148,7 +169,9 @@ export const translations = {
       invalidFamilySize: "عدد أفراد الأسرة يجب أن يكون رقماً صحيحاً بين 1 و 30.",
       invalidStory: "الوصف يجب أن يكون بين 20 و 1200 حرف.",
       adminNoteTooLong: "ملاحظة المشرف يجب ألا تتجاوز 300 حرف.",
-      profileChangedConflict: "تم تعديل هذا الملف من قِبل المستفيد بعد تحميل الصفحة. تم تحديث القائمة — راجع النسخة الجديدة قبل الاعتماد.",
+      profileChangedConflict: "تم تعديل هذا الملف من قِبل المستفيد بعد تحميل الصفحة. تم تحديث القائمة — راجع النسخة الجديدة.",
+      emptyMessage: "اكتب رسالة بين 1 و 1000 حرف.",
+      chatBlockedOrDenied: "تعذر إرسال الرسالة: قد يكون أحد الطرفين محظوراً أو الحساب موقوفاً أو الملف لم يعد معتمداً.",
       generic: "حدث خطأ: "
     },
     success: {
@@ -158,7 +181,9 @@ export const translations = {
       nameUpdated: "تم تحديث الاسم المختصر بنجاح.",
       profileSaved: "تم حفظ الملف وإرساله لمراجعة المشرف.",
       profileDeleted: "تم حذف ملفك بنجاح.",
-      adminUpdated: "تم تحديث حالة الملف بنجاح."
+      adminUpdated: "تم تحديث حالة الملف بنجاح.",
+      userBlocked: "تم حظر المستخدم.",
+      userUnblocked: "تم إلغاء الحظر عن المستخدم."
     }
   },
   en: {
@@ -211,7 +236,7 @@ export const translations = {
     },
     roleSummaries: {
       donor:
-        "Your donor account is verified. Browsing approved profiles and chat will open in Stage 3.",
+        "Browse admin-approved profiles and start a direct 1-on-1 chat.",
       recipient:
         "Create your profile below. It stays hidden from donors until an admin approves it.",
       admin:
@@ -235,14 +260,14 @@ export const translations = {
     profileStatuses: {
       none: "Not Created Yet",
       pending: "Pending Admin Review",
-      approved: "Approved",
+      approved: "Approved (Live to Donors)",
       rejected: "Rejected — Needs Edits",
       suspended: "Suspended"
     },
     profileStatusDescs: {
       none: "You haven't created a profile yet. Fill out the form below to submit for review.",
       pending: "Your profile is hidden from donors until an admin approves it.",
-      approved: "Your profile is approved. Note: editing your profile resets it to Pending Review.",
+      approved: "Your profile is approved and visible to donors. Editing it resets status to Pending.",
       rejected: "Please read the admin note below, update your profile, and resubmit.",
       suspended: "This profile has been suspended by an admin."
     },
@@ -274,14 +299,37 @@ export const translations = {
     rejectBtn: "Reject",
     setPendingBtn: "Move to Pending",
     familyCountLabel: "Household:",
-    donorStage2Title: "Browse Profiles & Chat",
-    donorStage2Desc:
-      "In Stage 3 (next), donors will browse admin-approved profiles and start 1-on-1 chats.",
+    browseTitle: "Approved Profiles",
+    filterAreaLabel: "Area",
+    filterNeedLabel: "Need",
+    filterAll: "All",
+    searchPlaceholder: "Search alias or story...",
+    browseEmpty: "No approved profiles match your filters.",
+    startChatBtn: "Chat",
+    blockBtn: "Block",
+    unblockBtn: "Unblock",
+    chatsTitle: "Chats",
+    chatsSubtitle: "Private 1-on-1 conversations. Admins cannot read chats.",
+    chatsEmpty: "No conversations yet.",
+    chatBackBtn: "Back",
+    chatSafetyNote:
+      "Reminder: Do not send payments or banking info in-app. This app cannot guarantee money reaches the recipient.",
+    chatMessagePlaceholder: "Write a message (max 1000 chars)...",
+    chatSendBtn: "Send",
+    chatNoMessagesYet: "Start the conversation respectfully and safely.",
+    chatBlockConfirmText:
+      "Block this user? Neither of you will be able to send messages in this chat and their profile will be hidden.",
+    chatBlockConfirmBtn: "Yes, Block",
+    chatBlockedBanner: "You blocked this user. Unblock them to send messages again.",
+    blockedBadge: "Blocked",
+    blockedListTitle: "Blocked Users",
+    blockedListDesc: "Blocked users cannot message you and their profiles are hidden from you.",
+    blockedEmpty: "No blocked users.",
     roadmapTitle: "Staged Build Progress",
     roadmapItems: [
       "Stage 1 (Done): Auth, roles, email verification, Arabic/English RTL.",
-      "Stage 2 (Active): Recipient profile creation/deletion & admin approval.",
-      "Stage 3 (Next): Browse approved profiles, 1-on-1 chat, and user blocking.",
+      "Stage 2 (Done): Recipient profile creation/deletion & admin approval.",
+      "Stage 3 (Active): Browse approved profiles, 1-on-1 chat, and user blocking.",
       "Stage 4 (Next): Chat/profile reports with message snapshots & user suspension."
     ],
     accountTitle: "Account Details",
@@ -292,6 +340,7 @@ export const translations = {
     editNameLabel: "Update display nickname",
     saveNameBtn: "Save Nickname",
     navHome: "Home",
+    navChats: "Chats",
     navAccount: "Account",
     errors: {
       invalidEmail: "Please enter a valid email address.",
@@ -305,6 +354,8 @@ export const translations = {
       invalidStory: "Description must be between 20 and 1200 characters.",
       adminNoteTooLong: "Admin note cannot exceed 300 characters.",
       profileChangedConflict: "This profile was edited after you loaded it. Refreshing the queue so you can review the latest version.",
+      emptyMessage: "Please write a message between 1 and 1000 characters.",
+      chatBlockedOrDenied: "Message blocked: one of you blocked the other, an account is suspended, or the profile is no longer approved.",
       generic: "Error: "
     },
     success: {
@@ -314,7 +365,9 @@ export const translations = {
       nameUpdated: "Display nickname updated.",
       profileSaved: "Profile saved and submitted for admin review.",
       profileDeleted: "Your profile has been deleted.",
-      adminUpdated: "Profile review status updated."
+      adminUpdated: "Profile review status updated.",
+      userBlocked: "User blocked.",
+      userUnblocked: "User unblocked."
     }
   }
 };

@@ -7,16 +7,20 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
-  where
+  where,
+  writeBatch
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { auth, db } from "./firebase-config.js";
 import { getSavedLang, setSavedLang, translations } from "./i18n.js";
@@ -28,6 +32,14 @@ let currentRecipientProfile = null;
 let activePanel = "panel-home";
 let adminFilterStatus = "pending";
 let adminProfilesCache = [];
+
+// Stage 3 state
+let approvedProfilesCache = [];
+let blockedUsersMap = new Map(); // targetUid -> { blockedUid, label, createdAt }
+let chatsListCache = [];
+let chatsUnsubscribe = null;
+let messagesUnsubscribe = null;
+let activeChat = null; // { chatId, donorUid, recipientUid, donorName, recipientAlias, existsInDb }
 
 const $ = (id) => document.getElementById(id);
 
@@ -63,10 +75,12 @@ function showOnlyView(viewKey) {
   $("bottom-nav").classList.toggle("hidden", viewKey !== "dashboard");
 }
 
-function populateSelectOptions(selectEl, mapObj) {
+function populateSelectOptions(selectEl, mapObj, includeAll = false) {
   const prev = selectEl.value;
   Array.from(selectEl.options).forEach((opt) => {
-    if (mapObj[opt.value]) {
+    if (includeAll && opt.value === "all") {
+      opt.textContent = t().filterAll;
+    } else if (mapObj[opt.value]) {
       opt.textContent = mapObj[opt.value];
     }
   });
@@ -76,6 +90,17 @@ function populateSelectOptions(selectEl, mapObj) {
 function updateStoryCounter() {
   const len = $("prof-story").value.length;
   $("prof-story-count").textContent = `${len} / 1200`;
+}
+
+function cleanupListeners() {
+  if (chatsUnsubscribe) {
+    chatsUnsubscribe();
+    chatsUnsubscribe = null;
+  }
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
+  }
 }
 
 function applyLanguage() {
@@ -157,8 +182,27 @@ function applyLanguage() {
   $("tab-admin-approved").textContent = dict.adminTabApproved;
   $("tab-admin-rejected").textContent = dict.adminTabRejected;
 
-  $("donor-stage2-title").textContent = dict.donorStage2Title;
-  $("donor-stage2-desc").textContent = dict.donorStage2Desc;
+  // Stage 3 labels
+  $("browse-title").textContent = dict.browseTitle;
+  $("btn-browse-refresh").textContent = dict.refreshBtn;
+  $("lbl-filter-area").textContent = dict.filterAreaLabel;
+  $("lbl-filter-need").textContent = dict.filterNeedLabel;
+  populateSelectOptions($("filter-area"), dict.areas, true);
+  populateSelectOptions($("filter-need"), dict.needs, true);
+  $("filter-search").placeholder = dict.searchPlaceholder;
+
+  $("chats-title").textContent = dict.chatsTitle;
+  $("chats-subtitle").textContent = dict.chatsSubtitle;
+  $("btn-chat-back").textContent = dict.chatBackBtn;
+  $("chat-safety-note").textContent = dict.chatSafetyNote;
+  $("chat-message-input").placeholder = dict.chatMessagePlaceholder;
+  $("btn-chat-send").textContent = dict.chatSendBtn;
+  $("chat-block-confirm-text").textContent = dict.chatBlockConfirmText;
+  $("btn-chat-block-confirm").textContent = dict.chatBlockConfirmBtn;
+  $("btn-chat-block-cancel").textContent = dict.deleteProfileCancelBtn;
+  $("chat-blocked-text").textContent = dict.chatBlockedBanner;
+  $("blocked-list-title").textContent = dict.blockedListTitle;
+  $("blocked-list-desc").textContent = dict.blockedListDesc;
 
   $("welcome-label").textContent = dict.welcomeLabel;
   $("roadmap-title").textContent = dict.roadmapTitle;
@@ -171,6 +215,7 @@ function applyLanguage() {
   $("btn-save-name").textContent = dict.saveNameBtn;
   $("btn-logout").textContent = dict.logoutBtn;
   $("nav-home").textContent = dict.navHome;
+  $("nav-chats").textContent = dict.navChats;
   $("nav-account").textContent = dict.navAccount;
 
   const list = $("stage-status-list");
@@ -322,6 +367,387 @@ function renderAdminProfilesList() {
   });
 }
 
+// --- Stage 3: Donor Browsing ---
+function renderApprovedProfiles() {
+  const dict = t();
+  const container = $("approved-profiles-list");
+  container.innerHTML = "";
+
+  const areaVal = $("filter-area").value || "all";
+  const needVal = $("filter-need").value || "all";
+  const term = $("filter-search").value.trim().toLowerCase();
+
+  const filtered = approvedProfilesCache.filter((prof) => {
+    if (blockedUsersMap.has(prof.uid)) return false;
+    if (areaVal !== "all" && prof.area !== areaVal) return false;
+    if (needVal !== "all" && prof.needCategory !== needVal) return false;
+    if (term) {
+      const hay = `${prof.displayAlias} ${prof.story}`.toLowerCase();
+      if (!hay.includes(term)) return false;
+    }
+    return true;
+  });
+
+  if (!filtered.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted-text";
+    empty.textContent = dict.browseEmpty;
+    container.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((prof) => {
+    const card = document.createElement("article");
+    card.className = "sub-card";
+
+    const header = document.createElement("div");
+    header.className = "card-header-row";
+    const title = document.createElement("strong");
+    title.textContent = prof.displayAlias;
+    header.appendChild(title);
+
+    const chips = document.createElement("div");
+    chips.className = "meta-chips";
+
+    const areaChip = document.createElement("span");
+    areaChip.className = "meta-chip";
+    areaChip.textContent = dict.areas[prof.area] || prof.area;
+
+    const needChip = document.createElement("span");
+    needChip.className = "meta-chip";
+    needChip.textContent = dict.needs[prof.needCategory] || prof.needCategory;
+
+    const famChip = document.createElement("span");
+    famChip.className = "meta-chip";
+    famChip.textContent = `${dict.familyCountLabel} ${prof.familySize}`;
+
+    chips.append(areaChip, needChip, famChip);
+
+    const story = document.createElement("p");
+    story.className = "story-preview";
+    story.textContent = prof.story;
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row-2";
+
+    const chatBtn = document.createElement("button");
+    chatBtn.type = "button";
+    chatBtn.className = "btn btn-primary";
+    chatBtn.textContent = dict.startChatBtn;
+    chatBtn.addEventListener("click", () => openChatWithRecipient(prof));
+
+    const blockBtn = document.createElement("button");
+    blockBtn.type = "button";
+    blockBtn.className = "btn btn-danger-outline";
+    blockBtn.textContent = dict.blockBtn;
+    blockBtn.addEventListener("click", async () => {
+      blockBtn.disabled = true;
+      await blockUser(prof.uid, prof.displayAlias);
+      blockBtn.disabled = false;
+    });
+
+    btnRow.append(chatBtn, blockBtn);
+    card.append(header, chips, story, btnRow);
+    container.appendChild(card);
+  });
+}
+
+// --- Stage 3: Blocking ---
+async function loadBlockedUsers() {
+  if (!currentAuthUser || currentUserProfile?.role === "admin") {
+    blockedUsersMap.clear();
+    return;
+  }
+  const snap = await getDocs(collection(db, "users", currentAuthUser.uid, "blocked"));
+  blockedUsersMap.clear();
+  snap.forEach((d) => {
+    blockedUsersMap.set(d.id, d.data());
+  });
+  renderBlockedUsersList();
+}
+
+function renderBlockedUsersList() {
+  const dict = t();
+  const container = $("blocked-users-list");
+  container.innerHTML = "";
+
+  if (!blockedUsersMap.size) {
+    const empty = document.createElement("p");
+    empty.className = "muted-text";
+    empty.textContent = dict.blockedEmpty;
+    container.appendChild(empty);
+    return;
+  }
+
+  blockedUsersMap.forEach((entry, targetUid) => {
+    const row = document.createElement("div");
+    row.className = "blocked-row";
+
+    const name = document.createElement("strong");
+    name.textContent = entry.label || targetUid;
+
+    const unblockBtn = document.createElement("button");
+    unblockBtn.type = "button";
+    unblockBtn.className = "btn-mini";
+    unblockBtn.textContent = dict.unblockBtn;
+    unblockBtn.addEventListener("click", async () => {
+      unblockBtn.disabled = true;
+      await unblockUser(targetUid);
+    });
+
+    row.append(name, unblockBtn);
+    container.appendChild(row);
+  });
+}
+
+async function blockUser(targetUid, rawLabel) {
+  clearFeedback();
+  if (!currentAuthUser || targetUid === currentAuthUser.uid) return;
+  const label = (rawLabel || "User").trim().slice(0, 40) || "User";
+  try {
+    await setDoc(doc(db, "users", currentAuthUser.uid, "blocked", targetUid), {
+      blockedUid: targetUid,
+      label,
+      createdAt: serverTimestamp()
+    });
+    blockedUsersMap.set(targetUid, { blockedUid: targetUid, label });
+    renderBlockedUsersList();
+    if (currentUserProfile?.role === "donor") {
+      renderApprovedProfiles();
+    }
+    renderChatsInbox();
+    if (activeChat) {
+      updateChatRoomBlockUI();
+    }
+    showFeedback(t().success.userBlocked, "success");
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+  }
+}
+
+async function unblockUser(targetUid) {
+  clearFeedback();
+  if (!currentAuthUser) return;
+  try {
+    await deleteDoc(doc(db, "users", currentAuthUser.uid, "blocked", targetUid));
+    blockedUsersMap.delete(targetUid);
+    renderBlockedUsersList();
+    if (currentUserProfile?.role === "donor") {
+      renderApprovedProfiles();
+    }
+    renderChatsInbox();
+    if (activeChat) {
+      updateChatRoomBlockUI();
+    }
+    showFeedback(t().success.userUnblocked, "success");
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+  }
+}
+
+// --- Stage 3: Chats & Messaging ---
+function getPeerInfo(chat) {
+  const isMeDonor = currentAuthUser?.uid === chat.donorUid;
+  return {
+    peerUid: isMeDonor ? chat.recipientUid : chat.donorUid,
+    peerName: isMeDonor ? chat.recipientAlias : chat.donorName,
+    peerRoleLabel: isMeDonor ? t().roleLabels.recipient : t().roleLabels.donor
+  };
+}
+
+function subscribeToUserChats() {
+  if (chatsUnsubscribe) {
+    chatsUnsubscribe();
+    chatsUnsubscribe = null;
+  }
+  if (!currentAuthUser || currentUserProfile?.role === "admin") return;
+
+  const q = query(
+    collection(db, "chats"),
+    where("participants", "array-contains", currentAuthUser.uid)
+  );
+  chatsUnsubscribe = onSnapshot(
+    q,
+    (snap) => {
+      const rows = [];
+      snap.forEach((d) => rows.push({ chatId: d.id, ...d.data() }));
+      rows.sort((a, b) => {
+        const aMs = a.lastMessageAt?.toMillis ? a.lastMessageAt.toMillis() : 0;
+        const bMs = b.lastMessageAt?.toMillis ? b.lastMessageAt.toMillis() : 0;
+        return bMs - aMs;
+      });
+      chatsListCache = rows;
+      renderChatsInbox();
+    },
+    (err) => {
+      showFeedback(t().errors.generic + err.message, "error");
+    }
+  );
+}
+
+function renderChatsInbox() {
+  const dict = t();
+  const container = $("chat-list");
+  container.innerHTML = "";
+
+  if (!chatsListCache.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted-text";
+    empty.textContent = dict.chatsEmpty;
+    container.appendChild(empty);
+    return;
+  }
+
+  chatsListCache.forEach((chat) => {
+    const { peerUid, peerName, peerRoleLabel } = getPeerInfo(chat);
+    const isBlocked = blockedUsersMap.has(peerUid);
+
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "chat-inbox-item";
+
+    const top = document.createElement("div");
+    top.className = "chat-inbox-top";
+
+    const title = document.createElement("strong");
+    title.textContent = `${peerName} (${peerRoleLabel})`;
+
+    top.appendChild(title);
+    if (isBlocked) {
+      const b = document.createElement("span");
+      b.className = "status-badge badge-danger";
+      b.textContent = dict.blockedBadge;
+      top.appendChild(b);
+    }
+
+    const preview = document.createElement("span");
+    preview.className = "chat-last-msg";
+    preview.textContent = chat.lastMessage || dict.chatNoMessagesYet;
+
+    item.append(top, preview);
+    item.addEventListener("click", () => {
+      openChatRoom({ ...chat, existsInDb: true });
+    });
+    container.appendChild(item);
+  });
+}
+
+function updateChatRoomBlockUI() {
+  if (!activeChat) return;
+  const dict = t();
+  const { peerUid, peerName, peerRoleLabel } = getPeerInfo(activeChat);
+  const blocked = blockedUsersMap.has(peerUid);
+
+  $("chat-peer-name").textContent = peerName;
+  $("chat-peer-role").textContent = peerRoleLabel;
+  $("btn-chat-block-toggle").textContent = blocked ? dict.unblockBtn : dict.blockBtn;
+  $("chat-block-confirm-box").classList.add("hidden");
+  $("chat-blocked-banner").classList.toggle("hidden", !blocked);
+  $("chat-send-form").classList.toggle("hidden", blocked);
+}
+
+async function openChatWithRecipient(prof) {
+  clearFeedback();
+  if (!currentAuthUser || currentUserProfile?.role !== "donor") return;
+
+  const chatId = `${currentAuthUser.uid}_${prof.uid}`;
+  let chatObj = {
+    chatId,
+    participants: [currentAuthUser.uid, prof.uid],
+    donorUid: currentAuthUser.uid,
+    recipientUid: prof.uid,
+    donorName: currentUserProfile.displayName,
+    recipientAlias: prof.displayAlias,
+    existsInDb: false
+  };
+
+  try {
+    const existing = await getDoc(doc(db, "chats", chatId));
+    if (existing.exists()) {
+      chatObj = { chatId, ...existing.data(), existsInDb: true };
+    }
+  } catch (err) {
+    return showFeedback(t().errors.generic + err.message, "error");
+  }
+
+  switchDashboardPanel("panel-chats");
+  openChatRoom(chatObj);
+}
+
+function openChatRoom(chatObj) {
+  activeChat = chatObj;
+  $("chat-inbox-view").classList.add("hidden");
+  $("chat-room-view").classList.remove("hidden");
+  $("chat-message-input").value = "";
+  updateChatRoomBlockUI();
+
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
+  }
+
+  const msgBox = $("chat-messages-box");
+  msgBox.innerHTML = "";
+
+  if (!chatObj.existsInDb) {
+    const p = document.createElement("p");
+    p.className = "muted-text";
+    p.textContent = t().chatNoMessagesYet;
+    msgBox.appendChild(p);
+    return;
+  }
+
+  const q = query(
+    collection(db, "chats", chatObj.chatId, "messages"),
+    orderBy("createdAt", "asc")
+  );
+  messagesUnsubscribe = onSnapshot(
+    q,
+    (snap) => {
+      msgBox.innerHTML = "";
+      if (snap.empty) {
+        const p = document.createElement("p");
+        p.className = "muted-text";
+        p.textContent = t().chatNoMessagesYet;
+        msgBox.appendChild(p);
+        return;
+      }
+      snap.forEach((d) => {
+        const m = d.data();
+        const isMine = m.senderUid === currentAuthUser?.uid;
+        const bubble = document.createElement("div");
+        bubble.className = `msg-bubble ${isMine ? "msg-mine" : "msg-theirs"}`;
+        bubble.textContent = m.text;
+
+        const meta = document.createElement("span");
+        meta.className = "msg-meta";
+        const timeStr = m.createdAt?.toDate
+          ? m.createdAt.toDate().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "...";
+        meta.textContent = `${m.senderName} • ${timeStr}`;
+
+        bubble.appendChild(meta);
+        msgBox.appendChild(bubble);
+      });
+      msgBox.scrollTop = msgBox.scrollHeight;
+    },
+    (err) => {
+      showFeedback(t().errors.generic + err.message, "error");
+    }
+  );
+}
+
+function closeChatRoom() {
+  if (messagesUnsubscribe) {
+    messagesUnsubscribe();
+    messagesUnsubscribe = null;
+  }
+  activeChat = null;
+  $("chat-room-view").classList.add("hidden");
+  $("chat-inbox-view").classList.remove("hidden");
+}
+
+// --- Data Loaders ---
 async function loadRecipientProfile() {
   if (!currentAuthUser) return;
   const snap = await getDoc(doc(db, "profiles", currentAuthUser.uid));
@@ -341,6 +767,20 @@ async function loadAdminProfiles() {
   });
   adminProfilesCache = rows;
   renderAdminProfilesList();
+}
+
+async function loadApprovedProfiles() {
+  const q = query(collection(db, "profiles"), where("status", "==", "approved"));
+  const snap = await getDocs(q);
+  const rows = [];
+  snap.forEach((d) => rows.push(d.data()));
+  rows.sort((a, b) => {
+    const aMs = a.updatedAt?.toMillis ? a.updatedAt.toMillis() : 0;
+    const bMs = b.updatedAt?.toMillis ? b.updatedAt.toMillis() : 0;
+    return bMs - aMs;
+  });
+  approvedProfilesCache = rows;
+  renderApprovedProfiles();
 }
 
 async function reviewProfile(targetUid, newStatus, rawNote, expectedUpdatedAt, btnA, btnB) {
@@ -395,10 +835,26 @@ function renderDashboardData() {
   $("admin-workspace").classList.toggle("hidden", role !== "admin");
   $("donor-workspace").classList.toggle("hidden", role !== "donor");
 
+  const canChat = role === "donor" || role === "recipient";
+  $("nav-chats").classList.toggle("hidden", !canChat);
+  $("blocked-users-card").classList.toggle("hidden", !canChat);
+
+  if (!canChat && activePanel === "panel-chats") {
+    activePanel = "panel-home";
+  }
+
   if (role === "recipient") {
     renderRecipientWorkspace();
   } else if (role === "admin") {
     renderAdminProfilesList();
+  } else if (role === "donor") {
+    renderApprovedProfiles();
+  }
+
+  if (canChat) {
+    renderChatsInbox();
+    renderBlockedUsersList();
+    if (activeChat) updateChatRoomBlockUI();
   }
 }
 
@@ -415,6 +871,9 @@ function switchAuthTab(tab) {
 
 function switchDashboardPanel(panelId) {
   activePanel = panelId;
+  if (panelId !== "panel-chats" && activeChat) {
+    closeChatRoom();
+  }
   document.querySelectorAll(".tab-panel").forEach((panel) => {
     panel.classList.toggle("hidden", panel.id !== panelId);
   });
@@ -424,10 +883,15 @@ function switchDashboardPanel(panelId) {
 }
 
 async function loadUserAndRoute(user) {
+  cleanupListeners();
+  closeChatRoom();
   currentAuthUser = user;
   currentUserProfile = null;
   currentRecipientProfile = null;
   adminProfilesCache = [];
+  approvedProfilesCache = [];
+  blockedUsersMap.clear();
+  chatsListCache = [];
 
   if (!user) {
     showOnlyView("auth");
@@ -454,7 +918,12 @@ async function loadUserAndRoute(user) {
     }
 
     if (currentUserProfile.role === "recipient") {
-      await loadRecipientProfile();
+      await Promise.all([loadRecipientProfile(), loadBlockedUsers()]);
+      subscribeToUserChats();
+    } else if (currentUserProfile.role === "donor") {
+      await loadBlockedUsers();
+      await loadApprovedProfiles();
+      subscribeToUserChats();
     } else if (currentUserProfile.role === "admin") {
       await loadAdminProfiles();
     }
@@ -746,9 +1215,114 @@ $("btn-admin-refresh").addEventListener("click", async () => {
   }
 });
 
+// Stage 3: Browse Filters & Refresh
+$("btn-browse-refresh").addEventListener("click", async () => {
+  clearFeedback();
+  try {
+    await loadApprovedProfiles();
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+  }
+});
+
+$("filter-area").addEventListener("change", renderApprovedProfiles);
+$("filter-need").addEventListener("change", renderApprovedProfiles);
+$("filter-search").addEventListener("input", renderApprovedProfiles);
+
+// Stage 3: Chat Room Controls
+$("btn-chat-back").addEventListener("click", closeChatRoom);
+
+$("btn-chat-block-toggle").addEventListener("click", () => {
+  if (!activeChat) return;
+  const { peerUid, peerName } = getPeerInfo(activeChat);
+  if (blockedUsersMap.has(peerUid)) {
+    unblockUser(peerUid);
+  } else {
+    $("chat-block-confirm-box").classList.remove("hidden");
+    $("btn-chat-block-confirm").dataset.targetUid = peerUid;
+    $("btn-chat-block-confirm").dataset.targetName = peerName;
+  }
+});
+
+$("btn-chat-block-cancel").addEventListener("click", () => {
+  $("chat-block-confirm-box").classList.add("hidden");
+});
+
+$("btn-chat-block-confirm").addEventListener("click", async () => {
+  const targetUid = $("btn-chat-block-confirm").dataset.targetUid;
+  const targetName = $("btn-chat-block-confirm").dataset.targetName;
+  $("chat-block-confirm-box").classList.add("hidden");
+  await blockUser(targetUid, targetName);
+});
+
+$("chat-send-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearFeedback();
+  if (!activeChat || !currentAuthUser || !currentUserProfile) return;
+
+  const text = $("chat-message-input").value.trim();
+  if (text.length < 1 || text.length > 1000) {
+    return showFeedback(t().errors.emptyMessage, "error");
+  }
+
+  const sendBtn = $("btn-chat-send");
+  sendBtn.disabled = true;
+
+  const chatRef = doc(db, "chats", activeChat.chatId);
+  const preview = Array.from(text).slice(0, 140).join("");
+  const senderName = Array.from(currentUserProfile.displayName || "User").slice(0, 40).join("");
+
+  try {
+    if (!activeChat.existsInDb) {
+      await setDoc(chatRef, {
+        participants: [activeChat.donorUid, activeChat.recipientUid],
+        donorUid: activeChat.donorUid,
+        recipientUid: activeChat.recipientUid,
+        donorName: activeChat.donorName.slice(0, 40),
+        recipientAlias: activeChat.recipientAlias.slice(0, 40),
+        lastMessage: preview,
+        lastMessageAt: serverTimestamp(),
+        createdAt: serverTimestamp()
+      });
+      await addDoc(collection(db, "chats", activeChat.chatId, "messages"), {
+        senderUid: currentAuthUser.uid,
+        senderName,
+        text,
+        createdAt: serverTimestamp()
+      });
+      activeChat.existsInDb = true;
+      openChatRoom(activeChat);
+    } else {
+      const batch = writeBatch(db);
+      const newMsgRef = doc(collection(db, "chats", activeChat.chatId, "messages"));
+      batch.set(newMsgRef, {
+        senderUid: currentAuthUser.uid,
+        senderName,
+        text,
+        createdAt: serverTimestamp()
+      });
+      batch.update(chatRef, {
+        lastMessage: preview,
+        lastMessageAt: serverTimestamp()
+      });
+      await batch.commit();
+    }
+    $("chat-message-input").value = "";
+  } catch (err) {
+    if (err.code === "permission-denied") {
+      showFeedback(t().errors.chatBlockedOrDenied, "error");
+    } else {
+      showFeedback(t().errors.generic + err.message, "error");
+    }
+  } finally {
+    sendBtn.disabled = false;
+  }
+});
+
 [$("btn-logout"), $("btn-verify-logout"), $("btn-suspended-logout")].forEach((btn) => {
   btn.addEventListener("click", async () => {
     clearFeedback();
+    cleanupListeners();
     await signOut(auth);
   });
 });

@@ -40,6 +40,31 @@ service cloud.firestore {
       return isActiveVerifiedUser() && userData(request.auth.uid).role == 'recipient';
     }
 
+    function isDonor() {
+      return isActiveVerifiedUser() && userData(request.auth.uid).role == 'donor';
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/profiles/$(uid);
+    }
+
+    function chatPath(chatId) {
+      return /databases/$(database)/documents/chats/$(chatId);
+    }
+
+    function chatExists(chatId) {
+      return exists(chatPath(chatId));
+    }
+
+    function chatData(chatId) {
+      return get(chatPath(chatId)).data;
+    }
+
+    function isBlockedBetween(uidA, uidB) {
+      return exists(/databases/$(database)/documents/users/$(uidA)/blocked/$(uidB))
+        || exists(/databases/$(database)/documents/users/$(uidB)/blocked/$(uidA));
+    }
+
     function validProfileContent(data) {
       return data.displayAlias is string
         && data.displayAlias.size() >= 2
@@ -84,6 +109,25 @@ service cloud.firestore {
         && request.resource.data.displayName.size() <= 40;
 
       allow delete: if false;
+
+      // --- Stage 3: Private Block List ---
+      match /blocked/{targetUid} {
+        allow read: if isActiveVerifiedUser() && request.auth.uid == uid;
+
+        allow create: if isActiveVerifiedUser()
+          && request.auth.uid == uid
+          && targetUid != uid
+          && request.resource.data.keys().hasOnly(['blockedUid', 'label', 'createdAt'])
+          && request.resource.data.keys().hasAll(['blockedUid', 'label', 'createdAt'])
+          && request.resource.data.blockedUid == targetUid
+          && request.resource.data.label is string
+          && request.resource.data.label.size() >= 1
+          && request.resource.data.label.size() <= 40
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if false;
+        allow delete: if isActiveVerifiedUser() && request.auth.uid == uid;
+      }
     }
 
     // --- Stage 2: Recipient Profiles & Admin Approval ---
@@ -100,8 +144,6 @@ service cloud.firestore {
         || resource.data.status == 'approved'
       );
 
-      // Only verified, non-suspended recipients can create their own profile.
-      // Must start as 'pending' and stamp updatedAt == request.time.
       allow create: if isRecipient()
         && request.auth.uid == recipientUid
         && request.resource.data.keys().hasOnly([
@@ -124,10 +166,6 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt == request.time;
 
-      // Two update paths:
-      // 1. Recipient edits own profile -> status resets to 'pending' and updatedAt == request.time.
-      // 2. Admin reviews another user's profile -> reviewedVersion must equal resource.data.updatedAt
-      //    so an admin cannot approve/reject stale content edited after they loaded it.
       allow update: if (
         isRecipient()
         && request.auth.uid == recipientUid
@@ -162,7 +200,100 @@ service cloud.firestore {
         && (request.auth.uid == recipientUid || isAdmin());
     }
 
-    // Default deny everything else until Stages 3 and 4 are added.
+    // --- Stage 3: One-to-One Chats & Messages ---
+    match /chats/{chatId} {
+      // Only the two participants can read/list their chats. Admins cannot read chats.
+      allow read: if isActiveVerifiedUser()
+        && request.auth.uid in resource.data.participants;
+
+      // Chat ID must equal donorUid_recipientUid, creator must be that donor,
+      // recipient must have an approved non-suspended profile, and neither user blocked the other.
+      allow create: if isDonor()
+        && request.resource.data.keys().hasOnly([
+          'participants', 'donorUid', 'recipientUid',
+          'donorName', 'recipientAlias', 'lastMessage', 'lastMessageAt', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'participants', 'donorUid', 'recipientUid',
+          'donorName', 'recipientAlias', 'lastMessage', 'lastMessageAt', 'createdAt'
+        ])
+        && request.resource.data.donorUid == request.auth.uid
+        && request.resource.data.recipientUid != request.auth.uid
+        && chatId == (request.resource.data.donorUid + '_' + request.resource.data.recipientUid)
+        && request.resource.data.participants == [
+          request.resource.data.donorUid,
+          request.resource.data.recipientUid
+        ]
+        && exists(profilePath(request.resource.data.recipientUid))
+        && get(profilePath(request.resource.data.recipientUid)).data.status == 'approved'
+        && isNotSuspended(request.resource.data.recipientUid)
+        && !isBlockedBetween(request.resource.data.donorUid, request.resource.data.recipientUid)
+        && request.resource.data.donorName is string
+        && request.resource.data.donorName.size() >= 2
+        && request.resource.data.donorName.size() <= 40
+        && request.resource.data.recipientAlias is string
+        && request.resource.data.recipientAlias.size() >= 2
+        && request.resource.data.recipientAlias.size() <= 40
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() <= 140
+        && request.resource.data.lastMessageAt == request.time
+        && request.resource.data.createdAt == request.time;
+
+      // Participants can never be changed. Only lastMessage & lastMessageAt can update,
+      // and only when neither user is blocked or suspended.
+      allow update: if isActiveVerifiedUser()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'lastMessage', 'lastMessageAt'
+        ])
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.donorUid == resource.data.donorUid
+        && request.resource.data.recipientUid == resource.data.recipientUid
+        && isNotSuspended(resource.data.donorUid)
+        && isNotSuspended(resource.data.recipientUid)
+        && !isBlockedBetween(resource.data.donorUid, resource.data.recipientUid)
+        && request.resource.data.lastMessage is string
+        && request.resource.data.lastMessage.size() >= 1
+        && request.resource.data.lastMessage.size() <= 140
+        && request.resource.data.lastMessageAt == request.time;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        // Only chat participants can read messages. Admins cannot read messages.
+        allow read: if isActiveVerifiedUser()
+          && chatExists(chatId)
+          && request.auth.uid in chatData(chatId).participants;
+
+        // Only participants can send messages when neither is blocked or suspended.
+        // senderUid must match auth.uid. Strict field and length validation.
+        allow create: if isActiveVerifiedUser()
+          && chatExists(chatId)
+          && request.auth.uid in chatData(chatId).participants
+          && isNotSuspended(chatData(chatId).donorUid)
+          && isNotSuspended(chatData(chatId).recipientUid)
+          && !isBlockedBetween(chatData(chatId).donorUid, chatData(chatId).recipientUid)
+          && request.resource.data.keys().hasOnly([
+            'senderUid', 'senderName', 'text', 'createdAt'
+          ])
+          && request.resource.data.keys().hasAll([
+            'senderUid', 'senderName', 'text', 'createdAt'
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.senderName is string
+          && request.resource.data.senderName.size() >= 2
+          && request.resource.data.senderName.size() <= 40
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+
+        // Messages cannot be edited or deleted.
+        allow update, delete: if false;
+      }
+    }
+
+    // Default deny everything else until Stage 4 (reports & admin suspension) is added.
     match /{document=**} {
       allow read, write: if false;
     }
