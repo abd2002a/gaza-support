@@ -1,0 +1,83 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function userExists(uid) {
+      return exists(userPath(uid));
+    }
+
+    function userData(uid) {
+      return get(userPath(uid)).data;
+    }
+
+    function isNotSuspended(uid) {
+      return userExists(uid) && userData(uid).suspended == false;
+    }
+
+    function isActiveVerifiedUser() {
+      return isEmailVerified() && isNotSuspended(request.auth.uid);
+    }
+
+    function isAdmin() {
+      return isActiveVerifiedUser() && userData(request.auth.uid).role == 'admin';
+    }
+
+    // --- Stage 1: Users & Roles ---
+    match /users/{uid} {
+      // Users can read their own user doc (even before email verification so the UI knows their role/state).
+      // Only admins can read other users' docs or list the users collection.
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      // Users can create ONLY their own doc during sign-up, with role strictly 'donor' or 'recipient' (never 'admin'),
+      // suspended strictly false, and exact allowed fields + validated displayName length.
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'role', 'displayName', 'suspended', 'acceptedDisclaimerAt', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'role', 'displayName', 'suspended', 'acceptedDisclaimerAt', 'createdAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['donor', 'recipient']
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.suspended == false
+        && request.resource.data.acceptedDisclaimerAt is timestamp
+        && request.resource.data.createdAt is timestamp;
+
+      // Active verified users can ONLY update their own displayName.
+      // Role, uid, suspended, and timestamps cannot be modified by the user.
+      // (Admin suspension updates will be added in Stage 4.)
+      allow update: if isActiveVerifiedUser()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 40;
+
+      allow delete: if false;
+    }
+
+    // Default deny everything else until Stages 2, 3, and 4 are added.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

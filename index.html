@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="Direct community connection platform between families in Gaza and donors worldwide. No in-app payments." />
+  <title>جسر دعم غزة | Gaza Support Bridge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">❖</span>
+        <div class="brand-text">
+          <h1 id="app-title" class="brand-title"></h1>
+          <p id="app-subtitle" class="brand-subtitle"></p>
+        </div>
+      </div>
+      <button id="lang-toggle-btn" type="button" class="btn-lang" aria-label="Switch language"></button>
+    </header>
+
+    <!-- Persistent Safety & No-Guarantee Warning Banner -->
+    <aside id="safety-banner" class="safety-banner" role="note">
+      <span class="safety-icon" aria-hidden="true">⚠</span>
+      <p id="safety-banner-text" class="safety-text"></p>
+    </aside>
+
+    <!-- Global Toast / Status Banner -->
+    <div id="feedback-box" class="feedback-box hidden" role="alert" aria-live="polite"></div>
+
+    <!-- Main View Container -->
+    <main id="main-content" class="main-content">
+      <!-- Loading State -->
+      <section id="view-loading" class="card center-card">
+        <div class="spinner" aria-hidden="true"></div>
+        <p id="loading-text" class="muted-text"></p>
+      </section>
+
+      <!-- Auth View (Signed Out) -->
+      <section id="view-auth" class="hidden">
+        <div class="card">
+          <div class="segmented-tabs" role="tablist">
+            <button id="tab-login" type="button" class="seg-tab active" role="tab" aria-selected="true"></button>
+            <button id="tab-signup" type="button" class="seg-tab" role="tab" aria-selected="false"></button>
+          </div>
+
+          <!-- Login Form -->
+          <form id="login-form" class="form-stack" novalidate>
+            <div class="field">
+              <label for="login-email" id="lbl-login-email"></label>
+              <input id="login-email" type="email" autocomplete="email" inputmode="email" required />
+            </div>
+            <div class="field">
+              <label for="login-password" id="lbl-login-password"></label>
+              <input id="login-password" type="password" autocomplete="current-password" minlength="6" required />
+            </div>
+            <button id="btn-login-submit" type="submit" class="btn btn-primary btn-full"></button>
+            <button id="btn-forgot-password" type="button" class="btn btn-link"></button>
+          </form>
+
+          <!-- Signup Form -->
+          <form id="signup-form" class="form-stack hidden" novalidate>
+            <div class="field">
+              <label id="lbl-signup-role"></label>
+              <div class="role-grid">
+                <label class="role-option">
+                  <input type="radio" name="signup-role" value="donor" checked />
+                  <span class="role-card">
+                    <strong id="role-donor-title"></strong>
+                    <small id="role-donor-desc"></small>
+                  </span>
+                </label>
+                <label class="role-option">
+                  <input type="radio" name="signup-role" value="recipient" />
+                  <span class="role-card">
+                    <strong id="role-recipient-title"></strong>
+                    <small id="role-recipient-desc"></small>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="signup-name" id="lbl-signup-name"></label>
+              <input id="signup-name" type="text" minlength="2" maxlength="40" autocomplete="nickname" required />
+              <small id="hint-signup-name" class="field-hint"></small>
+            </div>
+
+            <div class="field">
+              <label for="signup-email" id="lbl-signup-email"></label>
+              <input id="signup-email" type="email" autocomplete="email" inputmode="email" required />
+            </div>
+
+            <div class="field">
+              <label for="signup-password" id="lbl-signup-password"></label>
+              <input id="signup-password" type="password" autocomplete="new-password" minlength="6" required />
+              <small id="hint-signup-password" class="field-hint"></small>
+            </div>
+
+            <label class="checkbox-row">
+              <input id="signup-disclaimer-check" type="checkbox" required />
+              <span id="lbl-signup-disclaimer"></span>
+            </label>
+
+            <button id="btn-signup-submit" type="submit" class="btn btn-primary btn-full"></button>
+          </form>
+        </div>
+
+        <div class="card info-card">
+          <h2 id="privacy-note-title" class="section-title"></h2>
+          <p id="privacy-note-body" class="muted-text"></p>
+        </div>
+      </section>
+
+      <!-- Verify Email View -->
+      <section id="view-verify-email" class="card hidden">
+        <div class="status-badge badge-warning" id="verify-badge"></div>
+        <h2 id="verify-title" class="section-title"></h2>
+        <p id="verify-desc" class="body-text"></p>
+        <p id="verify-email-address" class="mono-pill"></p>
+
+        <div class="btn-stack">
+          <button id="btn-check-verified" type="button" class="btn btn-primary btn-full"></button>
+          <button id="btn-resend-verification" type="button" class="btn btn-secondary btn-full"></button>
+          <button id="btn-verify-logout" type="button" class="btn btn-ghost btn-full"></button>
+        </div>
+      </section>
+
+      <!-- Suspended View -->
+      <section id="view-suspended" class="card hidden">
+        <div class="status-badge badge-danger" id="suspended-badge"></div>
+        <h2 id="suspended-title" class="section-title"></h2>
+        <p id="suspended-desc" class="body-text"></p>
+        <button id="btn-suspended-logout" type="button" class="btn btn-ghost btn-full"></button>
+      </section>
+
+      <!-- Complete Profile Setup (Fallback if Auth exists without users/{uid}) -->
+      <section id="view-complete-role" class="card hidden">
+        <h2 id="complete-role-title" class="section-title"></h2>
+        <p id="complete-role-desc" class="body-text"></p>
+        <form id="complete-role-form" class="form-stack" novalidate>
+          <div class="field">
+            <label id="lbl-complete-role"></label>
+            <div class="role-grid">
+              <label class="role-option">
+                <input type="radio" name="complete-role" value="donor" checked />
+                <span class="role-card">
+                  <strong id="complete-donor-title"></strong>
+                </span>
+              </label>
+              <label class="role-option">
+                <input type="radio" name="complete-role" value="recipient" />
+                <span class="role-card">
+                  <strong id="complete-recipient-title"></strong>
+                </span>
+              </label>
+            </div>
+          </div>
+          <div class="field">
+            <label for="complete-name" id="lbl-complete-name"></label>
+            <input id="complete-name" type="text" minlength="2" maxlength="40" required />
+          </div>
+          <label class="checkbox-row">
+            <input id="complete-disclaimer-check" type="checkbox" required />
+            <span id="lbl-complete-disclaimer"></span>
+          </label>
+          <button id="btn-complete-submit" type="submit" class="btn btn-primary btn-full"></button>
+        </form>
+      </section>
+
+      <!-- Authenticated & Verified Dashboard Shell (Stage 1) -->
+      <section id="view-dashboard" class="hidden">
+        <!-- Tab: Home / Workspace -->
+        <div id="panel-home" class="tab-panel">
+          <div class="card">
+            <div class="card-header-row">
+              <div>
+                <p id="welcome-label" class="muted-text"></p>
+                <h2 id="user-display-heading" class="section-title"></h2>
+              </div>
+              <span id="user-role-badge" class="status-badge"></span>
+            </div>
+            <p id="role-summary-text" class="body-text"></p>
+          </div>
+
+          <div class="card">
+            <h3 id="roadmap-title" class="section-subtitle"></h3>
+            <ul class="stage-list" id="stage-status-list"></ul>
+          </div>
+        </div>
+
+        <!-- Tab: Account -->
+        <div id="panel-account" class="tab-panel hidden">
+          <div class="card">
+            <h2 id="account-title" class="section-title"></h2>
+            <dl class="kv-list">
+              <div class="kv-row">
+                <dt id="kv-role-label"></dt>
+                <dd id="kv-role-value"></dd>
+              </div>
+              <div class="kv-row">
+                <dt id="kv-email-status-label"></dt>
+                <dd id="kv-email-status-value"></dd>
+              </div>
+              <div class="kv-row">
+                <dt id="kv-uid-label"></dt>
+                <dd id="kv-uid-value" class="mono-text"></dd>
+              </div>
+            </dl>
+
+            <form id="update-name-form" class="form-stack mt-md" novalidate>
+              <div class="field">
+                <label for="edit-display-name" id="lbl-edit-name"></label>
+                <input id="edit-display-name" type="text" minlength="2" maxlength="40" required />
+              </div>
+              <button id="btn-save-name" type="submit" class="btn btn-secondary btn-full"></button>
+            </form>
+
+            <hr class="divider" />
+            <button id="btn-logout" type="button" class="btn btn-danger-outline btn-full"></button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation (Visible when verified & active) -->
+    <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Primary navigation">
+      <button id="nav-home" type="button" class="nav-item active" data-panel="panel-home"></button>
+      <button id="nav-account" type="button" class="nav-item" data-panel="panel-account"></button>
+    </nav>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
