@@ -173,7 +173,7 @@
         </form>
       </section>
 
-      <!-- Authenticated & Verified Dashboard Shell (Stage 1) -->
+      <!-- Authenticated & Verified Dashboard Shell -->
       <section id="view-dashboard" class="hidden">
         <!-- Tab: Home / Workspace -->
         <div id="panel-home" class="tab-panel">
@@ -186,6 +186,107 @@
               <span id="user-role-badge" class="status-badge"></span>
             </div>
             <p id="role-summary-text" class="body-text"></p>
+          </div>
+
+          <!-- Stage 2: Recipient Profile Workspace -->
+          <div id="recipient-workspace" class="stack-gap hidden">
+            <div id="recipient-status-card" class="card">
+              <div class="card-header-row">
+                <h3 id="recipient-status-heading" class="section-subtitle"></h3>
+                <span id="recipient-status-badge" class="status-badge"></span>
+              </div>
+              <p id="recipient-status-desc" class="body-text"></p>
+              <div id="recipient-admin-note-box" class="note-box hidden">
+                <strong id="recipient-admin-note-label"></strong>
+                <p id="recipient-admin-note-text" class="body-text mb-0"></p>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 id="profile-form-heading" class="section-subtitle"></h3>
+              <p id="profile-privacy-hint" class="muted-text mb-sm"></p>
+
+              <form id="recipient-profile-form" class="form-stack" novalidate>
+                <div class="field">
+                  <label for="prof-alias" id="lbl-prof-alias"></label>
+                  <input id="prof-alias" type="text" minlength="2" maxlength="40" required />
+                </div>
+
+                <div class="field-row-2">
+                  <div class="field">
+                    <label for="prof-area" id="lbl-prof-area"></label>
+                    <select id="prof-area" required>
+                      <option value="gaza_city"></option>
+                      <option value="north_gaza"></option>
+                      <option value="deir_al_balah"></option>
+                      <option value="khan_younis"></option>
+                      <option value="rafah"></option>
+                    </select>
+                  </div>
+
+                  <div class="field">
+                    <label for="prof-family" id="lbl-prof-family"></label>
+                    <input id="prof-family" type="number" min="1" max="30" step="1" required />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="prof-need" id="lbl-prof-need"></label>
+                  <select id="prof-need" required>
+                    <option value="food"></option>
+                    <option value="medical"></option>
+                    <option value="shelter"></option>
+                    <option value="children"></option>
+                    <option value="general"></option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <div class="label-row">
+                    <label for="prof-story" id="lbl-prof-story"></label>
+                    <span id="prof-story-count" class="char-counter">0 / 1200</span>
+                  </div>
+                  <textarea id="prof-story" rows="5" minlength="20" maxlength="1200" required></textarea>
+                  <small id="hint-prof-story" class="field-hint"></small>
+                </div>
+
+                <button id="btn-save-profile" type="submit" class="btn btn-primary btn-full"></button>
+              </form>
+
+              <div id="delete-profile-zone" class="hidden">
+                <hr class="divider" />
+                <button id="btn-delete-profile-ask" type="button" class="btn btn-danger-outline btn-full"></button>
+                <div id="delete-profile-confirm-box" class="confirm-box hidden">
+                  <p id="delete-profile-confirm-text" class="body-text"></p>
+                  <div class="btn-row-2">
+                    <button id="btn-delete-profile-confirm" type="button" class="btn btn-danger btn-full"></button>
+                    <button id="btn-delete-profile-cancel" type="button" class="btn btn-ghost btn-full"></button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stage 2: Admin Profile Approvals Workspace -->
+          <div id="admin-workspace" class="stack-gap hidden">
+            <div class="card">
+              <div class="card-header-row">
+                <h3 id="admin-approvals-title" class="section-subtitle"></h3>
+                <button id="btn-admin-refresh" type="button" class="btn-mini"></button>
+              </div>
+              <div class="segmented-tabs-3" role="tablist">
+                <button type="button" class="seg-tab active" data-admin-status="pending" id="tab-admin-pending"></button>
+                <button type="button" class="seg-tab" data-admin-status="approved" id="tab-admin-approved"></button>
+                <button type="button" class="seg-tab" data-admin-status="rejected" id="tab-admin-rejected"></button>
+              </div>
+              <div id="admin-profiles-list" class="stack-gap"></div>
+            </div>
+          </div>
+
+          <!-- Stage 2: Donor Placeholder (Browsing starts in Stage 3) -->
+          <div id="donor-workspace" class="card hidden">
+            <h3 id="donor-stage2-title" class="section-subtitle"></h3>
+            <p id="donor-stage2-desc" class="muted-text"></p>
           </div>
 
           <div class="card">

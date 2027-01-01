@@ -14,6 +14,7 @@
   --danger-bg: #fdecec;
   --danger-border: #e59898;
   --danger-text: #8c1d1d;
+  --danger-solid: #b42318;
   --success-bg: #e6f4ec;
   --success-text: #135d36;
   --radius-lg: 16px;
@@ -167,8 +168,10 @@ body {
   color: var(--success-text);
 }
 
-/* Cards */
-.main-content {
+/* Layout & Cards */
+.main-content,
+.tab-panel,
+.stack-gap {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -180,6 +183,16 @@ body {
   border-radius: var(--radius-lg);
   padding: 16px;
   box-shadow: var(--shadow-sm);
+}
+
+.sub-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .center-card {
@@ -199,7 +212,7 @@ body {
 }
 
 .section-subtitle {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 0.98rem;
   font-weight: 700;
 }
@@ -209,6 +222,14 @@ body {
   font-size: 0.92rem;
 }
 
+.mb-0 {
+  margin-bottom: 0;
+}
+
+.mb-sm {
+  margin-bottom: 10px;
+}
+
 .muted-text {
   margin: 0;
   font-size: 0.86rem;
@@ -216,14 +237,22 @@ body {
 }
 
 /* Segmented Tabs */
-.segmented-tabs {
+.segmented-tabs,
+.segmented-tabs-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 6px;
   background: var(--surface-muted);
   padding: 4px;
   border-radius: var(--radius-md);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
+}
+
+.segmented-tabs {
+  grid-template-columns: 1fr 1fr;
+}
+
+.segmented-tabs-3 {
+  grid-template-columns: 1fr 1fr 1fr;
 }
 
 .seg-tab {
@@ -233,7 +262,7 @@ body {
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 0.92rem;
+  font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -251,10 +280,29 @@ body {
   gap: 14px;
 }
 
+.field-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .field {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.char-counter {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .field label {
@@ -274,6 +322,12 @@ body {
   color: var(--text);
   font-family: inherit;
   font-size: 1rem;
+}
+
+.field textarea {
+  min-height: 112px;
+  resize: vertical;
+  line-height: 1.5;
 }
 
 .field input:focus,
@@ -392,10 +446,28 @@ body {
   color: var(--text);
 }
 
+.btn-danger {
+  background: var(--danger-solid);
+  color: #ffffff;
+}
+
 .btn-danger-outline {
   background: transparent;
   color: var(--danger-text);
   border-color: var(--danger-border);
+}
+
+.btn-mini {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .btn-link {
@@ -413,13 +485,19 @@ body {
   gap: 10px;
 }
 
+.btn-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 /* Badges & Misc */
 .card-header-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .status-badge {
@@ -431,7 +509,13 @@ body {
   font-weight: 700;
   background: var(--primary-soft);
   color: var(--primary);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.badge-success {
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .badge-warning {
@@ -442,6 +526,45 @@ body {
 .badge-danger {
   background: var(--danger-bg);
   color: var(--danger-text);
+}
+
+.meta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.meta-chip {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.story-preview {
+  margin: 0;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.note-box {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.85rem;
+}
+
+.confirm-box {
+  margin-top: 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
 }
 
 .mono-pill {

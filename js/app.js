@@ -7,11 +7,16 @@ import {
   signOut
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import {
+  collection,
+  deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  query,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  where
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { auth, db } from "./firebase-config.js";
 import { getSavedLang, setSavedLang, translations } from "./i18n.js";
@@ -19,7 +24,10 @@ import { getSavedLang, setSavedLang, translations } from "./i18n.js";
 let currentLang = getSavedLang();
 let currentAuthUser = null;
 let currentUserProfile = null;
+let currentRecipientProfile = null;
 let activePanel = "panel-home";
+let adminFilterStatus = "pending";
+let adminProfilesCache = [];
 
 const $ = (id) => document.getElementById(id);
 
@@ -52,8 +60,22 @@ function showOnlyView(viewKey) {
   Object.entries(views).forEach(([key, el]) => {
     el.classList.toggle("hidden", key !== viewKey);
   });
-  const showBottomNav = viewKey === "dashboard";
-  $("bottom-nav").classList.toggle("hidden", !showBottomNav);
+  $("bottom-nav").classList.toggle("hidden", viewKey !== "dashboard");
+}
+
+function populateSelectOptions(selectEl, mapObj) {
+  const prev = selectEl.value;
+  Array.from(selectEl.options).forEach((opt) => {
+    if (mapObj[opt.value]) {
+      opt.textContent = mapObj[opt.value];
+    }
+  });
+  if (prev) selectEl.value = prev;
+}
+
+function updateStoryCounter() {
+  const len = $("prof-story").value.length;
+  $("prof-story-count").textContent = `${len} / 1200`;
 }
 
 function applyLanguage() {
@@ -112,6 +134,32 @@ function applyLanguage() {
   $("lbl-complete-disclaimer").textContent = dict.disclaimerAccept;
   $("btn-complete-submit").textContent = dict.completeSubmit;
 
+  // Stage 2 labels
+  $("recipient-status-heading").textContent = dict.recipientStatusHeading;
+  $("recipient-admin-note-label").textContent = dict.adminNoteLabel;
+  $("profile-privacy-hint").textContent = dict.profilePrivacyHint;
+  $("lbl-prof-alias").textContent = dict.profAliasLabel;
+  $("lbl-prof-area").textContent = dict.profAreaLabel;
+  $("lbl-prof-family").textContent = dict.profFamilyLabel;
+  $("lbl-prof-need").textContent = dict.profNeedLabel;
+  $("lbl-prof-story").textContent = dict.profStoryLabel;
+  $("hint-prof-story").textContent = dict.profStoryHint;
+  populateSelectOptions($("prof-area"), dict.areas);
+  populateSelectOptions($("prof-need"), dict.needs);
+  $("btn-delete-profile-ask").textContent = dict.deleteProfileAskBtn;
+  $("delete-profile-confirm-text").textContent = dict.deleteProfileConfirmText;
+  $("btn-delete-profile-confirm").textContent = dict.deleteProfileConfirmBtn;
+  $("btn-delete-profile-cancel").textContent = dict.deleteProfileCancelBtn;
+
+  $("admin-approvals-title").textContent = dict.adminApprovalsTitle;
+  $("btn-admin-refresh").textContent = dict.refreshBtn;
+  $("tab-admin-pending").textContent = dict.adminTabPending;
+  $("tab-admin-approved").textContent = dict.adminTabApproved;
+  $("tab-admin-rejected").textContent = dict.adminTabRejected;
+
+  $("donor-stage2-title").textContent = dict.donorStage2Title;
+  $("donor-stage2-desc").textContent = dict.donorStage2Desc;
+
   $("welcome-label").textContent = dict.welcomeLabel;
   $("roadmap-title").textContent = dict.roadmapTitle;
   $("account-title").textContent = dict.accountTitle;
@@ -138,6 +186,188 @@ function applyLanguage() {
   }
 }
 
+function getStatusBadgeClass(status) {
+  if (status === "approved") return "status-badge badge-success";
+  if (status === "rejected" || status === "suspended") return "status-badge badge-danger";
+  if (status === "pending") return "status-badge badge-warning";
+  return "status-badge";
+}
+
+function renderRecipientWorkspace() {
+  const dict = t();
+  const prof = currentRecipientProfile;
+  const status = prof ? prof.status : "none";
+
+  $("recipient-status-badge").textContent = dict.profileStatuses[status] || status;
+  $("recipient-status-badge").className = getStatusBadgeClass(status);
+  $("recipient-status-desc").textContent = dict.profileStatusDescs[status] || "";
+
+  if (prof && prof.adminNote) {
+    $("recipient-admin-note-text").textContent = prof.adminNote;
+    $("recipient-admin-note-box").classList.remove("hidden");
+  } else {
+    $("recipient-admin-note-box").classList.add("hidden");
+  }
+
+  if (prof) {
+    $("profile-form-heading").textContent = dict.profileFormEditTitle;
+    $("btn-save-profile").textContent = dict.saveProfileEditBtn;
+    $("prof-alias").value = prof.displayAlias || "";
+    $("prof-area").value = prof.area || "gaza_city";
+    $("prof-family").value = prof.familySize ?? 1;
+    $("prof-need").value = prof.needCategory || "food";
+    $("prof-story").value = prof.story || "";
+    $("delete-profile-zone").classList.remove("hidden");
+  } else {
+    $("profile-form-heading").textContent = dict.profileFormCreateTitle;
+    $("btn-save-profile").textContent = dict.saveProfileCreateBtn;
+    $("prof-alias").value = currentUserProfile?.displayName || "";
+    $("prof-area").value = "gaza_city";
+    $("prof-family").value = 4;
+    $("prof-need").value = "food";
+    $("prof-story").value = "";
+    $("delete-profile-zone").classList.add("hidden");
+    $("delete-profile-confirm-box").classList.add("hidden");
+  }
+  updateStoryCounter();
+}
+
+function renderAdminProfilesList() {
+  const dict = t();
+  const container = $("admin-profiles-list");
+  container.innerHTML = "";
+
+  if (!adminProfilesCache.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted-text";
+    empty.textContent = dict.adminEmptyList;
+    container.appendChild(empty);
+    return;
+  }
+
+  adminProfilesCache.forEach((prof) => {
+    const card = document.createElement("article");
+    card.className = "sub-card";
+
+    const header = document.createElement("div");
+    header.className = "card-header-row";
+
+    const title = document.createElement("strong");
+    title.textContent = prof.displayAlias;
+
+    const badge = document.createElement("span");
+    badge.className = getStatusBadgeClass(prof.status);
+    badge.textContent = dict.profileStatuses[prof.status] || prof.status;
+
+    header.append(title, badge);
+
+    const chips = document.createElement("div");
+    chips.className = "meta-chips";
+
+    const areaChip = document.createElement("span");
+    areaChip.className = "meta-chip";
+    areaChip.textContent = dict.areas[prof.area] || prof.area;
+
+    const needChip = document.createElement("span");
+    needChip.className = "meta-chip";
+    needChip.textContent = dict.needs[prof.needCategory] || prof.needCategory;
+
+    const famChip = document.createElement("span");
+    famChip.className = "meta-chip";
+    famChip.textContent = `${dict.familyCountLabel} ${prof.familySize}`;
+
+    chips.append(areaChip, needChip, famChip);
+
+    const story = document.createElement("p");
+    story.className = "story-preview";
+    story.textContent = prof.story;
+
+    const uidMeta = document.createElement("p");
+    uidMeta.className = "mono-text muted-text";
+    uidMeta.textContent = `UID: ${prof.uid}`;
+
+    const noteField = document.createElement("div");
+    noteField.className = "field";
+    const noteInput = document.createElement("input");
+    noteInput.type = "text";
+    noteInput.maxLength = 300;
+    noteInput.placeholder = dict.adminNotePlaceholder;
+    noteInput.value = prof.adminNote || "";
+    noteField.appendChild(noteInput);
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "btn-row-2";
+
+    const approveBtn = document.createElement("button");
+    approveBtn.type = "button";
+    approveBtn.className = "btn btn-primary";
+    approveBtn.textContent = dict.approveBtn;
+    approveBtn.disabled = prof.status === "approved";
+    approveBtn.addEventListener("click", () =>
+      reviewProfile(prof.uid, "approved", noteInput.value, approveBtn, rejectBtn)
+    );
+
+    const rejectBtn = document.createElement("button");
+    rejectBtn.type = "button";
+    rejectBtn.className = "btn btn-danger-outline";
+    rejectBtn.textContent = prof.status === "rejected" ? dict.setPendingBtn : dict.rejectBtn;
+    const nextRejectStatus = prof.status === "rejected" ? "pending" : "rejected";
+    rejectBtn.addEventListener("click", () =>
+      reviewProfile(prof.uid, nextRejectStatus, noteInput.value, approveBtn, rejectBtn)
+    );
+
+    btnRow.append(approveBtn, rejectBtn);
+    card.append(header, chips, story, uidMeta, noteField, btnRow);
+    container.appendChild(card);
+  });
+}
+
+async function loadRecipientProfile() {
+  if (!currentAuthUser) return;
+  const snap = await getDoc(doc(db, "profiles", currentAuthUser.uid));
+  currentRecipientProfile = snap.exists() ? snap.data() : null;
+  renderRecipientWorkspace();
+}
+
+async function loadAdminProfiles() {
+  const q = query(collection(db, "profiles"), where("status", "==", adminFilterStatus));
+  const snap = await getDocs(q);
+  const rows = [];
+  snap.forEach((d) => rows.push(d.data()));
+  rows.sort((a, b) => {
+    const aMs = a.updatedAt?.toMillis ? a.updatedAt.toMillis() : 0;
+    const bMs = b.updatedAt?.toMillis ? b.updatedAt.toMillis() : 0;
+    return bMs - aMs;
+  });
+  adminProfilesCache = rows;
+  renderAdminProfilesList();
+}
+
+async function reviewProfile(targetUid, newStatus, rawNote, btnA, btnB) {
+  clearFeedback();
+  const adminNote = rawNote.trim();
+  if (adminNote.length > 300) {
+    return showFeedback(t().errors.adminNoteTooLong, "error");
+  }
+
+  btnA.disabled = true;
+  btnB.disabled = true;
+  try {
+    await updateDoc(doc(db, "profiles", targetUid), {
+      status: newStatus,
+      adminNote,
+      reviewedBy: currentAuthUser.uid,
+      reviewedAt: serverTimestamp()
+    });
+    showFeedback(t().success.adminUpdated, "success");
+    await loadAdminProfiles();
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+    btnA.disabled = false;
+    btnB.disabled = false;
+  }
+}
+
 function renderDashboardData() {
   if (!currentUserProfile || !currentAuthUser) return;
   const dict = t();
@@ -149,6 +379,16 @@ function renderDashboardData() {
   $("kv-role-value").textContent = dict.roleLabels[role] || role;
   $("kv-uid-value").textContent = currentAuthUser.uid;
   $("edit-display-name").value = currentUserProfile.displayName || "";
+
+  $("recipient-workspace").classList.toggle("hidden", role !== "recipient");
+  $("admin-workspace").classList.toggle("hidden", role !== "admin");
+  $("donor-workspace").classList.toggle("hidden", role !== "donor");
+
+  if (role === "recipient") {
+    renderRecipientWorkspace();
+  } else if (role === "admin") {
+    renderAdminProfilesList();
+  }
 }
 
 function switchAuthTab(tab) {
@@ -175,6 +415,8 @@ function switchDashboardPanel(panelId) {
 async function loadUserAndRoute(user) {
   currentAuthUser = user;
   currentUserProfile = null;
+  currentRecipientProfile = null;
+  adminProfilesCache = [];
 
   if (!user) {
     showOnlyView("auth");
@@ -198,6 +440,12 @@ async function loadUserAndRoute(user) {
     if (currentUserProfile.suspended === true) {
       showOnlyView("suspended");
       return;
+    }
+
+    if (currentUserProfile.role === "recipient") {
+      await loadRecipientProfile();
+    } else if (currentUserProfile.role === "admin") {
+      await loadAdminProfiles();
     }
 
     renderDashboardData();
@@ -242,8 +490,7 @@ $("btn-forgot-password").addEventListener("click", async () => {
   clearFeedback();
   const email = $("login-email").value.trim();
   if (!email) {
-    showFeedback(t().errors.enterEmailForReset, "error");
-    return;
+    return showFeedback(t().errors.enterEmailForReset, "error");
   }
   try {
     await sendPasswordResetEmail(auth, email);
@@ -328,11 +575,9 @@ $("btn-check-verified").addEventListener("click", async () => {
   if (!auth.currentUser) return;
   try {
     await auth.currentUser.reload();
-    // Force refresh ID token so Firestore rules see email_verified == true immediately
     await auth.currentUser.getIdToken(true);
     if (!auth.currentUser.emailVerified) {
-      showFeedback(t().errors.notVerifiedYet, "error");
-      return;
+      return showFeedback(t().errors.notVerifiedYet, "error");
     }
     await loadUserAndRoute(auth.currentUser);
   } catch (err) {
@@ -366,6 +611,123 @@ $("update-name-form").addEventListener("submit", async (e) => {
     currentUserProfile.displayName = displayName;
     renderDashboardData();
     showFeedback(t().success.nameUpdated, "success");
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+  }
+});
+
+// Stage 2: Recipient Profile Create/Update/Delete
+$("prof-story").addEventListener("input", updateStoryCounter);
+
+$("recipient-profile-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearFeedback();
+  if (!currentAuthUser || currentUserProfile?.role !== "recipient") return;
+
+  const displayAlias = $("prof-alias").value.trim();
+  const area = $("prof-area").value;
+  const familySize = Number.parseInt($("prof-family").value, 10);
+  const needCategory = $("prof-need").value;
+  const story = $("prof-story").value.trim();
+
+  if (displayAlias.length < 2 || displayAlias.length > 40) {
+    return showFeedback(t().errors.invalidAlias, "error");
+  }
+  if (!Number.isInteger(familySize) || familySize < 1 || familySize > 30) {
+    return showFeedback(t().errors.invalidFamilySize, "error");
+  }
+  if (story.length < 20 || story.length > 1200) {
+    return showFeedback(t().errors.invalidStory, "error");
+  }
+
+  const btn = $("btn-save-profile");
+  btn.disabled = true;
+  const profileRef = doc(db, "profiles", currentAuthUser.uid);
+
+  try {
+    if (!currentRecipientProfile) {
+      await setDoc(profileRef, {
+        uid: currentAuthUser.uid,
+        displayAlias,
+        area,
+        familySize,
+        needCategory,
+        story,
+        status: "pending",
+        adminNote: "",
+        reviewedBy: null,
+        reviewedAt: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    } else {
+      await updateDoc(profileRef, {
+        displayAlias,
+        area,
+        familySize,
+        needCategory,
+        story,
+        status: "pending",
+        adminNote: "",
+        reviewedBy: null,
+        reviewedAt: null,
+        updatedAt: serverTimestamp()
+      });
+    }
+    await loadRecipientProfile();
+    showFeedback(t().success.profileSaved, "success");
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("btn-delete-profile-ask").addEventListener("click", () => {
+  $("delete-profile-confirm-box").classList.remove("hidden");
+});
+
+$("btn-delete-profile-cancel").addEventListener("click", () => {
+  $("delete-profile-confirm-box").classList.add("hidden");
+});
+
+$("btn-delete-profile-confirm").addEventListener("click", async () => {
+  clearFeedback();
+  if (!currentAuthUser) return;
+  const btn = $("btn-delete-profile-confirm");
+  btn.disabled = true;
+  try {
+    await deleteDoc(doc(db, "profiles", currentAuthUser.uid));
+    currentRecipientProfile = null;
+    renderRecipientWorkspace();
+    showFeedback(t().success.profileDeleted, "success");
+  } catch (err) {
+    showFeedback(t().errors.generic + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// Stage 2: Admin Queue Controls
+document.querySelectorAll("[data-admin-status]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    clearFeedback();
+    adminFilterStatus = btn.dataset.adminStatus;
+    document.querySelectorAll("[data-admin-status]").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+    });
+    try {
+      await loadAdminProfiles();
+    } catch (err) {
+      showFeedback(t().errors.generic + err.message, "error");
+    }
+  });
+});
+
+$("btn-admin-refresh").addEventListener("click", async () => {
+  clearFeedback();
+  try {
+    await loadAdminProfiles();
   } catch (err) {
     showFeedback(t().errors.generic + err.message, "error");
   }

@@ -51,16 +51,80 @@ export const translations = {
     },
     roleSummaries: {
       donor:
-        "حسابك مفعّل كداعم. في المرحلة القادمة ستتمكن من تصفح ملفات المستفيدين المعتمدة وبدء محادثات مباشرة.",
+        "حسابك مفعّل كداعم. سيتم تفعيل تصفح الملفات المعتمدة والمحادثات في المرحلة 3.",
       recipient:
-        "حسابك مفعّل كمستفيد. في المرحلة القادمة ستتمكن من إنشاء ملفك ليراجعه المشرف قبل ظهوره للداعمين.",
+        "أنشئ ملفك أدناه. يبقى الملف مخفياً عن الداعمين حتى يراجعه المشرف ويوافق عليه.",
       admin:
-        "أنت مسجل بصلاحية مشرف. في المراحل القادمة ستتمكن من اعتماد الملفات ومراجعة البلاغات وإدارة الإيقاف."
+        "راجع ملفات المستفيدين أدناه للموافقة عليها أو رفضها مع توضيح السبب."
     },
+    // Stage 2: Areas & Needs
+    areas: {
+      gaza_city: "مدينة غزة",
+      north_gaza: "شمال غزة",
+      deir_al_balah: "دير البلح / الوسطى",
+      khan_younis: "خان يونس",
+      rafah: "رفح"
+    },
+    needs: {
+      food: "غذاء ومياه",
+      medical: "علاج ودواء",
+      shelter: "مأوى وخيام",
+      children: "احتياجات أطفال",
+      general: "دعم أساسي عام"
+    },
+    // Stage 2: Recipient Profile
+    recipientStatusHeading: "حالة ملفك",
+    profileStatuses: {
+      none: "لا يوجد ملف بعد",
+      pending: "قيد مراجعة المشرف",
+      approved: "معتمد (جاهز للظهور)",
+      rejected: "مرفوض — يحتاج تعديلاً",
+      suspended: "موقوف"
+    },
+    profileStatusDescs: {
+      none: "لم تقم بإنشاء ملف بعد. املأ النموذج أدناه وأرسله للمراجعة.",
+      pending: "ملفك مخفي حالياً عن الداعمين بانتظار موافقة المشرف.",
+      approved: "تمت الموافقة على ملفك. ملاحظة: أي تعديل على الملف سيعيده إلى حالة المراجعة.",
+      rejected: "يرجى مراجعة ملاحظة المشرف وتعديل بياناتك ثم إعادة الإرسال.",
+      suspended: "هذا الملف موقوف من قِبل الإدارة."
+    },
+    adminNoteLabel: "ملاحظة المشرف:",
+    profileFormCreateTitle: "إنشاء ملف مستفيد",
+    profileFormEditTitle: "تعديل ملفك (يعيد الحالة للمراجعة)",
+    profilePrivacyHint:
+      "اكتب معلومات مختصرة وآمنة. تجنب وضع أرقام الهوية أو الهاتف أو العنوان التفصيلي.",
+    profAliasLabel: "الاسم المعروض في الملف (2–40 حرفاً)",
+    profAreaLabel: "المنطقة في غزة",
+    profFamilyLabel: "عدد أفراد الأسرة (1–30)",
+    profNeedLabel: "الاحتياج الرئيسي",
+    profStoryLabel: "نبذة عن الوضع والاحتياج (20–1200 حرف)",
+    profStoryHint: "اشرح الوضع بإيجاز دون كتابة معلومات شخصية حساسة أو روابط دفع.",
+    saveProfileCreateBtn: "إرسال الملف للمراجعة",
+    saveProfileEditBtn: "حفظ التعديلات وإعادة الإرسال للمراجعة",
+    deleteProfileAskBtn: "حذف ملفي نهائياً",
+    deleteProfileConfirmText: "هل أنت متأكد من حذف ملفك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.",
+    deleteProfileConfirmBtn: "نعم، احذف الملف",
+    deleteProfileCancelBtn: "إلغاء",
+    // Stage 2: Admin Approvals
+    adminApprovalsTitle: "مراجعة ملفات المستفيدين",
+    refreshBtn: "تحديث",
+    adminTabPending: "قيد المراجعة",
+    adminTabApproved: "المعتمدة",
+    adminTabRejected: "المرفوضة",
+    adminEmptyList: "لا توجد ملفات في هذا القسم حالياً.",
+    adminNotePlaceholder: "ملاحظة للمستفيد (اختياري، أو سبب الرفض - حتى 300 حرف)",
+    approveBtn: "موافقة ونشر",
+    rejectBtn: "رفض / إخفاء",
+    setPendingBtn: "إعادة للمراجعة",
+    familyCountLabel: "أفراد الأسرة:",
+    // Stage 2: Donor placeholder
+    donorStage2Title: "تصفح الملفات والمحادثة",
+    donorStage2Desc:
+      "في المرحلة 3 القادمة ستتمكن من تصفح جميع الملفات المعتمدة من المشرفين وبدء المحادثة المباشرة.",
     roadmapTitle: "حالة البناء المرحلي",
     roadmapItems: [
-      "المرحلة 1 (نشطة): التسجيل، الأدوار، تأكيد البريد، العربية/الإنجليزية، وقواعد الحماية الأساسية.",
-      "المرحلة 2 (قادمة): إنشاء/حذف ملف المستفيد واعتماده من المشرف.",
+      "المرحلة 1 (مكتملة): التسجيل، الأدوار، تأكيد البريد، العربية/الإنجليزية.",
+      "المرحلة 2 (نشطة): إنشاء/حذف ملف المستفيد واعتماده من المشرف.",
       "المرحلة 3 (قادمة): تصفح الملفات المعتمدة، المحادثة الفورية، والحظر.",
       "المرحلة 4 (قادمة): البلاغات مع إرفاق رسائل، وتعليق الحسابات."
     ],
@@ -80,13 +144,20 @@ export const translations = {
       mustAcceptDisclaimer: "يجب الموافقة على التنبيه القانوني والأمني للمتابعة.",
       notVerifiedYet: "لم يتم تأكيد البريد الإلكتروني بعد. افتح رابط التفعيل ثم حاول مجدداً.",
       enterEmailForReset: "اكتب بريدك الإلكتروني في حقل الدخول أولاً ثم اضغط نسيت كلمة المرور.",
+      invalidAlias: "الاسم المعروض يجب أن يكون بين حرفين و40 حرفاً.",
+      invalidFamilySize: "عدد أفراد الأسرة يجب أن يكون رقماً صحيحاً بين 1 و 30.",
+      invalidStory: "الوصف يجب أن يكون بين 20 و 1200 حرف.",
+      adminNoteTooLong: "ملاحظة المشرف يجب ألا تتجاوز 300 حرف.",
       generic: "حدث خطأ: "
     },
     success: {
       signupSent: "تم إنشاء الحساب! أرسلنا رابط التأكيد إلى بريدك الإلكتروني.",
       verifyResent: "تمت إعادة إرسال رابط التأكيد إلى بريدك الإلكتروني.",
       resetSent: "تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.",
-      nameUpdated: "تم تحديث الاسم المختصر بنجاح."
+      nameUpdated: "تم تحديث الاسم المختصر بنجاح.",
+      profileSaved: "تم حفظ الملف وإرساله لمراجعة المشرف.",
+      profileDeleted: "تم حذف ملفك بنجاح.",
+      adminUpdated: "تم تحديث حالة الملف بنجاح."
     }
   },
   en: {
@@ -139,18 +210,78 @@ export const translations = {
     },
     roleSummaries: {
       donor:
-        "Your donor account is verified. In the next stages you will browse approved profiles and chat directly.",
+        "Your donor account is verified. Browsing approved profiles and chat will open in Stage 3.",
       recipient:
-        "Your recipient account is verified. In the next stages you will create your profile for admin approval.",
+        "Create your profile below. It stays hidden from donors until an admin approves it.",
       admin:
-        "You are signed in as an Admin. Upcoming stages add profile approvals, report review, and user suspension."
+        "Review submitted recipient profiles below to approve or reject them."
     },
+    areas: {
+      gaza_city: "Gaza City",
+      north_gaza: "North Gaza",
+      deir_al_balah: "Deir al-Balah / Middle",
+      khan_younis: "Khan Younis",
+      rafah: "Rafah"
+    },
+    needs: {
+      food: "Food & Water",
+      medical: "Medical & Medicine",
+      shelter: "Shelter & Tents",
+      children: "Children's Needs",
+      general: "General Essential Support"
+    },
+    recipientStatusHeading: "Your Profile Status",
+    profileStatuses: {
+      none: "Not Created Yet",
+      pending: "Pending Admin Review",
+      approved: "Approved",
+      rejected: "Rejected — Needs Edits",
+      suspended: "Suspended"
+    },
+    profileStatusDescs: {
+      none: "You haven't created a profile yet. Fill out the form below to submit for review.",
+      pending: "Your profile is hidden from donors until an admin approves it.",
+      approved: "Your profile is approved. Note: editing your profile resets it to Pending Review.",
+      rejected: "Please read the admin note below, update your profile, and resubmit.",
+      suspended: "This profile has been suspended by an admin."
+    },
+    adminNoteLabel: "Admin note:",
+    profileFormCreateTitle: "Create Recipient Profile",
+    profileFormEditTitle: "Edit Profile (Resets to Pending)",
+    profilePrivacyHint:
+      "Keep details brief and safe. Never share ID numbers, phone numbers, or exact street addresses.",
+    profAliasLabel: "Profile display alias (2–40 chars)",
+    profAreaLabel: "Area in Gaza",
+    profFamilyLabel: "Household size (1–30)",
+    profNeedLabel: "Primary need",
+    profStoryLabel: "Situation & needs (20–1200 chars)",
+    profStoryHint: "Describe your situation briefly without sensitive personal data or payment links.",
+    saveProfileCreateBtn: "Submit Profile for Approval",
+    saveProfileEditBtn: "Save & Resubmit for Approval",
+    deleteProfileAskBtn: "Delete My Profile Permanently",
+    deleteProfileConfirmText: "Are you sure you want to permanently delete your profile? This cannot be undone.",
+    deleteProfileConfirmBtn: "Yes, Delete Profile",
+    deleteProfileCancelBtn: "Cancel",
+    adminApprovalsTitle: "Recipient Profile Approvals",
+    refreshBtn: "Refresh",
+    adminTabPending: "Pending",
+    adminTabApproved: "Approved",
+    adminTabRejected: "Rejected",
+    adminEmptyList: "No profiles in this queue.",
+    adminNotePlaceholder: "Optional note for recipient (max 300 chars)",
+    approveBtn: "Approve",
+    rejectBtn: "Reject",
+    setPendingBtn: "Move to Pending",
+    familyCountLabel: "Household:",
+    donorStage2Title: "Browse Profiles & Chat",
+    donorStage2Desc:
+      "In Stage 3 (next), donors will browse admin-approved profiles and start 1-on-1 chats.",
     roadmapTitle: "Staged Build Progress",
     roadmapItems: [
-      "Stage 1 (Active): Auth, roles, email verification, Arabic/English RTL, and base security rules.",
-      "Stage 2 (Next): Recipient profile creation/deletion and admin approval.",
+      "Stage 1 (Done): Auth, roles, email verification, Arabic/English RTL.",
+      "Stage 2 (Active): Recipient profile creation/deletion & admin approval.",
       "Stage 3 (Next): Browse approved profiles, 1-on-1 chat, and user blocking.",
-      "Stage 4 (Next): Chat/profile reports with message snapshots and user suspension."
+      "Stage 4 (Next): Chat/profile reports with message snapshots & user suspension."
     ],
     accountTitle: "Account Details",
     kvRole: "Role",
@@ -168,13 +299,20 @@ export const translations = {
       mustAcceptDisclaimer: "You must accept the safety warning to continue.",
       notVerifiedYet: "Email is not verified yet. Click the link in your email first.",
       enterEmailForReset: "Enter your email in the login field first, then tap Forgot password.",
+      invalidAlias: "Profile alias must be between 2 and 40 characters.",
+      invalidFamilySize: "Household size must be a whole number between 1 and 30.",
+      invalidStory: "Description must be between 20 and 1200 characters.",
+      adminNoteTooLong: "Admin note cannot exceed 300 characters.",
       generic: "Error: "
     },
     success: {
       signupSent: "Account created! Verification email sent.",
       verifyResent: "Verification email resent.",
       resetSent: "Password reset email sent.",
-      nameUpdated: "Display nickname updated."
+      nameUpdated: "Display nickname updated.",
+      profileSaved: "Profile saved and submitted for admin review.",
+      profileDeleted: "Your profile has been deleted.",
+      adminUpdated: "Profile review status updated."
     }
   }
 };

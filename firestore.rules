@@ -36,15 +36,29 @@ service cloud.firestore {
       return isActiveVerifiedUser() && userData(request.auth.uid).role == 'admin';
     }
 
+    function isRecipient() {
+      return isActiveVerifiedUser() && userData(request.auth.uid).role == 'recipient';
+    }
+
+    function validProfileContent(data) {
+      return data.displayAlias is string
+        && data.displayAlias.size() >= 2
+        && data.displayAlias.size() <= 40
+        && data.area in ['gaza_city', 'north_gaza', 'deir_al_balah', 'khan_younis', 'rafah']
+        && data.familySize is int
+        && data.familySize >= 1
+        && data.familySize <= 30
+        && data.needCategory in ['food', 'medical', 'shelter', 'children', 'general']
+        && data.story is string
+        && data.story.size() >= 20
+        && data.story.size() <= 1200;
+    }
+
     // --- Stage 1: Users & Roles ---
     match /users/{uid} {
-      // Users can read their own user doc (even before email verification so the UI knows their role/state).
-      // Only admins can read other users' docs or list the users collection.
       allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
       allow list: if isAdmin();
 
-      // Users can create ONLY their own doc during sign-up, with role strictly 'donor' or 'recipient' (never 'admin'),
-      // suspended strictly false, and exact allowed fields + validated displayName length.
       allow create: if isSignedIn()
         && request.auth.uid == uid
         && request.resource.data.keys().hasOnly([
@@ -62,9 +76,6 @@ service cloud.firestore {
         && request.resource.data.acceptedDisclaimerAt is timestamp
         && request.resource.data.createdAt is timestamp;
 
-      // Active verified users can ONLY update their own displayName.
-      // Role, uid, suspended, and timestamps cannot be modified by the user.
-      // (Admin suspension updates will be added in Stage 4.)
       allow update: if isActiveVerifiedUser()
         && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
@@ -75,7 +86,82 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Default deny everything else until Stages 2, 3, and 4 are added.
+    // --- Stage 2: Recipient Profiles & Admin Approval ---
+    match /profiles/{recipientUid} {
+      // Email verification + non-suspended status required to read any profile.
+      // Single-doc get also verifies the profile owner is not suspended.
+      // List queries require either admin, querying own uid, or querying approved profiles only.
+      allow get: if isActiveVerifiedUser() && (
+        request.auth.uid == recipientUid
+        || isAdmin()
+        || (resource.data.status == 'approved' && isNotSuspended(recipientUid))
+      );
+
+      allow list: if isActiveVerifiedUser() && (
+        isAdmin()
+        || resource.data.uid == request.auth.uid
+        || resource.data.status == 'approved'
+      );
+
+      // Only verified, non-suspended recipients can create their own profile.
+      // Must start as 'pending' with no admin review metadata.
+      allow create: if isRecipient()
+        && request.auth.uid == recipientUid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayAlias', 'area', 'familySize', 'needCategory',
+          'story', 'status', 'adminNote', 'reviewedBy', 'reviewedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'uid', 'displayAlias', 'area', 'familySize', 'needCategory',
+          'story', 'status', 'adminNote', 'reviewedBy', 'reviewedAt',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == recipientUid
+        && validProfileContent(request.resource.data)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.adminNote == ''
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.reviewedAt == null
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+
+      // Two update paths:
+      // 1. Recipient edits own profile -> status is forced back to 'pending' (cannot self-approve).
+      // 2. Admin reviews another user's profile -> can only update review fields (cannot approve own profile).
+      allow update: if (
+        isRecipient()
+        && request.auth.uid == recipientUid
+        && resource.data.status != 'suspended'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayAlias', 'area', 'familySize', 'needCategory', 'story',
+          'status', 'adminNote', 'reviewedBy', 'reviewedAt', 'updatedAt'
+        ])
+        && validProfileContent(request.resource.data)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.adminNote == ''
+        && request.resource.data.reviewedBy == null
+        && request.resource.data.reviewedAt == null
+        && request.resource.data.updatedAt is timestamp
+      ) || (
+        isAdmin()
+        && request.auth.uid != recipientUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'adminNote', 'reviewedBy', 'reviewedAt'
+        ])
+        && request.resource.data.status in ['approved', 'rejected', 'pending']
+        && request.resource.data.adminNote is string
+        && request.resource.data.adminNote.size() <= 300
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt is timestamp
+      );
+
+      // Users can delete their own profile (only if verified & not suspended). Admins can also delete.
+      allow delete: if isActiveVerifiedUser()
+        && (request.auth.uid == recipientUid || isAdmin());
+    }
+
+    // Default deny everything else until Stages 3 and 4 are added.
     match /{document=**} {
       allow read, write: if false;
     }
